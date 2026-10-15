@@ -130,7 +130,6 @@ Follow this quick smoke test after the services start:
   * `TransparencyGraph.tsx` lazily fetches DNA/influence data, wires `VersionTimeline`, `BlameView`, `InfluenceOverlay`, `HistoryPanel`, and the in-context `PolicyChatPanel` so users can interrogate the focused bill without leaving the transparency view.
 
 ## Extending the RAG System
-
 To reach production parity with the GCP-first reference architecture, add the following:
 
 * **Vector + BM25 store**: provision Cloud SQL (Postgres) with `pgvector` + `tsvector` indexes. Replace the direct Congress.gov search with ingestion jobs that hydrate these tables, then update `policy-search` to query your hybrid index (optionally re-rank with Vertex AI). Export connection strings via `DATABASE_URL`.
