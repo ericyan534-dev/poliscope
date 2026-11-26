@@ -16,7 +16,7 @@ arguing a position.
 > **Origin:** Built as a hackathon project at **HackHarvard 2025** (October 2025).
 
 
-## What actually works today
+## Status Today
 
 Implemented and functional (given API keys):
 
