@@ -111,7 +111,10 @@ export function BillPage() {
           Overview
         </NavLink>
         <NavLink to={`/bill/${b.id}/versions`}>Versions ({b.versions.length})</NavLink>
-        <NavLink to={`/bill/${b.id}/money`}>Lobbying and money</NavLink>
+        <NavLink to={`/bill/${b.id}/money`}>
+          <span className="wide-only">Lobbying and money</span>
+          <span className="narrow-only">Money</span>
+        </NavLink>
       </nav>
       <div className="tab-body">
         {tab === 'versions' ? <Versions bill={b} /> : tab === 'money' ? <Money bill={b} /> : <Overview bill={b} />}
@@ -280,7 +283,7 @@ function ChangeRow({
       )}
       {total > 0 && (
         <button className="btn-quiet" type="button" aria-expanded={open} onClick={onToggle}>
-          {open ? 'Close the section list' : `Read the ${total} changed sections`}
+          {open ? 'Close the section list' : total === 1 ? 'Read the changed section' : `Read the ${total} changed sections`}
         </button>
       )}
       {open && <Sections change={c} billId={billId} />}
