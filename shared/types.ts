@@ -214,7 +214,7 @@ export type AskEvent =
   | { type: 'bill'; bill: BillSummary }
   | { type: 'bills'; bills: (BillSummary & { why: string })[] }
   | { type: 'passages'; passages: Passage[] }
-  | { type: 'sentence'; text: string }
+  | { type: 'sentence'; text: string; para?: boolean }
   | { type: 'answer'; text: string; citations: Citation[]; mode: 'model' | 'record' | 'declined'; note?: string }
   | { type: 'offer'; options: string[] }
   | { type: 'error'; code: 'rate_limited' | 'budget' | 'off' | 'bad_input' | 'upstream' | 'internal'; message: string }

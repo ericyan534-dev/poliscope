@@ -1,0 +1,95 @@
+// Policy DNA: a bill's text versions, what changed between each consecutive pair, and what happened in between.
+import type { Action, Amendment, BillDetail, SectionDiff, VersionChange, VersionsReport } from '../../shared/types.ts';
+import { alignSections, wordDiff } from '../dna/align.ts';
+import type { Section } from '../dna/sections.ts';
+import { versionSections } from '../sources/govinfo.ts';
+
+const SIGNIFICANT = /Passed|agreed to|Reported|Became Public Law|Presented to President|Signed by President|Cloture|Motion to proceed|Vetoed|Resolving differences|conference/i;
+
+/** Floor and committee actions in (from, to]; an undated later version runs to the end of the record. */
+export function actionsBetween(actions: Action[], from: string | null, to: string | null): Action[] {
+  return actions.filter(
+    (a) => (!from || a.date > from) && (!to || a.date <= to) && (a.vote !== null || SIGNIFICANT.test(a.text)),
+  );
+}
+
+export function amendmentsAdopted(amendments: Amendment[], from: string | null, to: string | null): Amendment[] {
+  return amendments.filter(
+    (m) => /agreed to/i.test(m.latestAction) && (!from || m.date > from) && (!to || m.date <= to),
+  );
+}
+
+const reportCache = new Map<string, VersionsReport>();
+
+export async function versionsReport(bill: BillDetail): Promise<VersionsReport> {
+  const cacheKey = `${bill.id}|${bill.versions.map((v) => v.code).join(',')}`;
+  const hit = reportCache.get(cacheKey);
+  if (hit) return hit;
+
+  const texts = await Promise.all(bill.versions.map((v) => versionSections(v)));
+  const changes: VersionChange[] = [];
+  for (let i = 1; i < bill.versions.length; i += 1) {
+    const from = bill.versions[i - 1]!;
+    const to = bill.versions[i]!;
+    const a = texts[i - 1]!;
+    const b = texts[i]!;
+    const aligned = alignSections(a, b);
+    // An undated version (the enrolled bill) closes at the next dated one.
+    const toDate = to.date ?? bill.versions.slice(i + 1).find((v) => v.date)?.date ?? null;
+    changes.push({
+      from: from.code,
+      to: to.code,
+      fromLabel: from.label,
+      toLabel: to.label,
+      counts: aligned.counts,
+      sectionsFrom: a.length,
+      sectionsTo: b.length,
+      sections: aligned.sections,
+      between: actionsBetween(bill.actions, from.date, toDate).slice(0, 12),
+      amendmentsAdopted: amendmentsAdopted(bill.amendments, from.date, toDate).slice(0, 12),
+    });
+  }
+  const report = { billId: bill.id, versions: bill.versions, changes };
+  reportCache.set(cacheKey, report);
+  if (reportCache.size > 24) reportCache.delete(reportCache.keys().next().value as string);
+  return report;
+}
+
+function find(sections: Section[], key: string): Section | undefined {
+  return sections.find((s) => s.key === key);
+}
+
+/** The word-level diff of one section between two versions. `key` is the section's key in either version. */
+export async function sectionDiff(
+  bill: BillDetail,
+  fromCode: string,
+  toCode: string,
+  key: string,
+): Promise<SectionDiff | null> {
+  const from = bill.versions.find((v) => v.code === fromCode);
+  const to = bill.versions.find((v) => v.code === toCode);
+  if (!from || !to) return null;
+  const [a, b] = await Promise.all([versionSections(from), versionSections(to)]);
+  const aligned = alignSections(a, b);
+  const pair = aligned.pairs.find((p) => p.to?.key === key || p.from?.key === key);
+  if (!pair) return null;
+  const before = pair.from ? find(a, pair.from.key)?.text ?? '' : '';
+  const after = pair.to ? find(b, pair.to.key)?.text ?? '' : '';
+  return {
+    billId: bill.id,
+    from: fromCode,
+    to: toCode,
+    heading: (pair.to ?? pair.from)!.heading || 'Untitled section',
+    status: pair.status,
+    ops: wordDiff(before, after),
+    fromUrl: from.url,
+    toUrl: to.url,
+  };
+}
+
+/** Sections of a version, for retrieval of passages relevant to a question. */
+export async function latestSections(bill: BillDetail): Promise<{ sections: Section[]; url: string; label: string } | null> {
+  const v = bill.versions.at(-1);
+  if (!v) return null;
+  return { sections: await versionSections(v), url: v.url, label: v.label };
+}
