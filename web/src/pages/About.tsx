@@ -31,7 +31,7 @@ export function About() {
 
       <h2>3. Writing and checking the answer</h2>
       <p>
-        A language model (Google’s Gemini) writes the answer from the numbered passages only, and must cite one on
+        A language model writes the answer from the numbered passages only, and must cite one on
         every sentence. The server checks each sentence as it arrives: a citation to a passage that does not exist is
         removed, and a sentence of substance left without a valid citation is withheld. When too much is withheld, or
         when the day’s budget for model calls is spent, PoliScope assembles the answer directly from the record instead

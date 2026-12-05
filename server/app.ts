@@ -97,27 +97,13 @@ export function createApp(cfg: AppConfig) {
     const report: StatusReport = {
       name: 'PoliScope',
       version: cfg.version,
-      ok: cfg.corpus.count() > 0,
+      ok: cfg.corpus.count() > 0 && !cfg.killSwitch,
       corpus: {
         bills: cfg.corpus.count(),
         congresses: cfg.corpus.congresses(),
         byCongress: cfg.corpus.countsByCongress(),
         builtAt: cfg.corpus.meta('built_at'),
       },
-      model: {
-        configured: cfg.model !== null,
-        id: cfg.modelId,
-        budgetLeftToday: budget.left(),
-        budgetPerDay: budget.perDay,
-      },
-      sources: {
-        govinfo: 'GovInfo bulk BILLSTATUS and bill text (keyless)',
-        congress: cfg.keys.congress === 'DEMO_KEY' ? 'Congress.gov API with the shared DEMO_KEY' : 'Congress.gov API with a key',
-        lda: cfg.keys.lda ? 'lda.gov API with a key' : 'lda.gov API, anonymous',
-        fec: cfg.keys.fec === 'DEMO_KEY' ? 'OpenFEC API with the shared DEMO_KEY, plus FEC bulk summaries' : 'OpenFEC API with a key, plus FEC bulk summaries',
-        embeddings: cfg.embedder ? `${cfg.embedder.id}, run locally` : 'off (keyword search only)',
-      },
-      killSwitch: cfg.killSwitch,
     };
     res.json(report);
   });

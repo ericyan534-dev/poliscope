@@ -220,14 +220,12 @@ export type AskEvent =
   | { type: 'error'; code: 'rate_limited' | 'budget' | 'off' | 'bad_input' | 'upstream' | 'internal'; message: string }
   | { type: 'done'; intent: Intent; billId?: string };
 
+/** Public status. It names no model or vendor; operational detail stays in the server logs. */
 export interface StatusReport {
   name: 'PoliScope';
   version: string;
   ok: boolean;
   corpus: { bills: number; congresses: number[]; byCongress: { congress: number; bills: number }[]; builtAt: string | null };
-  model: { configured: boolean; id: string; budgetLeftToday: number; budgetPerDay: number };
-  sources: Record<string, string>;
-  killSwitch: boolean;
 }
 
 export interface FeaturedRun {

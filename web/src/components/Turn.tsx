@@ -106,7 +106,7 @@ export function Turn({ turn, index, onAsk, busy }: TurnProps) {
               <span>Answer</span>
               <span className="hint">
                 {turn.answer?.mode === 'model'
-                  ? 'Written by Gemini from the passages, each citation checked by the server'
+                  ? 'Written from the cited record; the server checked every citation'
                   : turn.answer?.mode === 'record'
                     ? 'Assembled directly from the record'
                     : turn.answer?.mode === 'declined'
