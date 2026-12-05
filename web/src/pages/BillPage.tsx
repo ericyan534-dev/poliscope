@@ -5,7 +5,7 @@ import { api, ApiError } from '../api.ts';
 import { MoneyFlow } from '../components/MoneyFlow.tsx';
 import { RouteMap } from '../components/RouteMap.tsx';
 import { Thread } from '../components/Thread.tsx';
-import { longDate, memberLine, money, ordinal } from '../lib/format.ts';
+import { longDate, memberLine, money, ordinal, plainVersion } from '../lib/format.ts';
 import { currentStation, routeOf, type Station } from '../lib/route.ts';
 
 type Load<T> = { state: 'loading' } | { state: 'ok'; data: T } | { state: 'error'; message: string };
@@ -169,7 +169,7 @@ function Route({ bill }: { bill: BillDetail }) {
                 return (
                   <span key={v.code} className="station-versions">
                     <a className="chip" href={v.url} target="_blank" rel="noreferrer">
-                      Read “{v.label}” on GovInfo
+                      Read the text {plainVersion(v.code, v.label).toLowerCase()}
                     </a>
                     {prev && (
                       <button
@@ -288,8 +288,6 @@ function Changes({ bill }: { bill: BillDetail }) {
   const pair = defaultPair(bill);
   const from = params.get('from') ?? pair?.[0] ?? '';
   const to = params.get('to') ?? pair?.[1] ?? '';
-  const route = useMemo(() => routeOf(bill), [bill]);
-  const stationOf = (code: string) => route.find((s) => s.versions.some((v) => v.code === code));
 
   if (!pair) {
     return (
@@ -302,7 +300,7 @@ function Changes({ bill }: { bill: BillDetail }) {
         </p>
         {bill.versions[0] && (
           <a className="chip" href={bill.versions[0].url} target="_blank" rel="noreferrer">
-            Read “{bill.versions[0].label}” on GovInfo
+            Read the text {plainVersion(bill.versions[0].code, bill.versions[0].label).toLowerCase()}
           </a>
         )}
       </section>
@@ -318,8 +316,8 @@ function Changes({ bill }: { bill: BillDetail }) {
   };
   const option = (v: BillDetail['versions'][number]) => (
     <option key={v.code} value={v.code}>
-      {v.label}
-      {v.date ? `, ${longDate(v.date)}` : ''} ({stationOf(v.code)?.label ?? 'text'})
+      {plainVersion(v.code, v.label)}
+      {v.date ? `, ${longDate(v.date)}` : ''} ({v.label})
     </option>
   );
 
@@ -379,8 +377,9 @@ function Comparison({ bill, from, to }: { bill: BillDetail; from: string; to: st
   return (
     <>
       <p className="change-sentence">
-        From “{c.fromLabel}” to “{c.toLabel}”, {c.counts.added} sections were added, {c.counts.removed} removed and{' '}
-        {c.counts.changed} rewritten; {c.counts.unchanged} stayed the same.
+        From the text {plainVersion(c.from, c.fromLabel).toLowerCase()} to the text {plainVersion(c.to, c.toLabel).toLowerCase()},{' '}
+        {c.counts.added} sections were added, {c.counts.removed} removed and {c.counts.changed} rewritten;{' '}
+        {c.counts.unchanged} stayed the same.
       </p>
       <ul className="counts" aria-label="Sections compared">
         <li>

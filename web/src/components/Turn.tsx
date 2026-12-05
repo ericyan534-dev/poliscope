@@ -77,6 +77,9 @@ export function Turn({ turn, index, onAsk, busy, asked, firstRecorded }: TurnPro
         {turn.bill && <BillCard bill={turn.bill} />}
 
         {turn.bills.length > 0 && (
+          <p className="section-sub">The closest matches come first. Open a bill to see its route, how its text changed and who lobbied on it.</p>
+        )}
+        {turn.bills.length > 0 && (
           <ul className="hits" aria-label="Bills found, the closest match first">
             {turn.bills.map((b) => (
               <li key={b.id}>

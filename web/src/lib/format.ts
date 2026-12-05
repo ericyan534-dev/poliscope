@@ -35,3 +35,29 @@ export function memberLine(m: BillSummary['sponsor']): string {
 export function billLine(b: BillSummary): string {
   return `${b.citation} · ${ordinal(b.congress)} Congress`;
 }
+
+const PLAIN: Record<string, string> = {
+  ih: 'As introduced',
+  is: 'As introduced',
+  rh: 'As reported by committee',
+  rs: 'As reported by committee',
+  eh: 'As passed by the House',
+  es: 'As passed by the Senate',
+  rfs: 'As received in the Senate',
+  rds: 'As received in the Senate',
+  rfh: 'As received in the House',
+  rdh: 'As received in the House',
+  pcs: 'As placed on the Senate calendar',
+  pch: 'As placed on the House calendar',
+  eas: 'As amended and passed by the Senate',
+  eah: 'As amended and passed by the House',
+  ats: 'As agreed to in the Senate',
+  ath: 'As agreed to in the House',
+  enr: 'As enrolled for the President',
+  publ: 'As enacted into law',
+};
+
+/** A text version in plain words ("As passed by the House"), for readers who do not know GPO's version names. */
+export function plainVersion(code: string, official: string): string {
+  return PLAIN[code] ?? official;
+}
