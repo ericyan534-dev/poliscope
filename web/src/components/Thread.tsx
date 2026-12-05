@@ -21,6 +21,10 @@ export function Thread({ initialTurns = [], start, billId, billCitation }: Threa
   const abort = useRef<AbortController | null>(null);
   const started = useRef(false);
   const lastRef = useRef<HTMLDivElement | null>(null);
+  const turnsRef = useRef(turns);
+  useEffect(() => {
+    turnsRef.current = turns;
+  }, [turns]);
 
   const run = useCallback(
     async (question: string, explicitBill?: string) => {
@@ -49,8 +53,6 @@ export function Thread({ initialTurns = [], start, billId, billCitation }: Threa
     [billId],
   );
 
-  const turnsRef = useRef(turns);
-  turnsRef.current = turns;
 
   useEffect(() => {
     if (start && !started.current) {

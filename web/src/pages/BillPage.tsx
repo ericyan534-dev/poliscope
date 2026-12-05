@@ -14,21 +14,25 @@ import { longDate, memberLine, money, ordinal } from '../lib/format.ts';
 
 type Load<T> = { state: 'loading' } | { state: 'ok'; data: T } | { state: 'error'; message: string };
 
-function useLoad<T>(fn: (signal: AbortSignal) => Promise<T>, deps: unknown[]): Load<T> {
-  const [s, setS] = useState<Load<T>>({ state: 'loading' });
+/** Loads data for a set of keys; a result for older keys reads as loading, so nothing stale shows. */
+function useLoad<T>(fn: (signal: AbortSignal) => Promise<T>, deps: string[]): Load<T> {
+  const key = deps.join('|');
+  const [s, setS] = useState<{ key: string; value: Load<T> } | null>(null);
   useEffect(() => {
     const c = new AbortController();
-    setS({ state: 'loading' });
     fn(c.signal).then(
-      (data) => setS({ state: 'ok', data }),
+      (data) => setS({ key, value: { state: 'ok', data } }),
       (err: Error) => {
-        if (err.name !== 'AbortError') setS({ state: 'error', message: err instanceof ApiError ? err.message : 'Something went wrong.' });
+        if (err.name !== 'AbortError') {
+          setS({ key, value: { state: 'error', message: err instanceof ApiError ? err.message : 'Something went wrong.' } });
+        }
       },
     );
     return () => c.abort();
+    // fn closes over the same keys that make up `key`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-  return s;
+  }, [key]);
+  return s && s.key === key ? s.value : { state: 'loading' };
 }
 
 function Failure({ message }: { message: string }) {

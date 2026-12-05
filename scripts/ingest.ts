@@ -39,7 +39,7 @@ async function download(url: string, path: string): Promise<void> {
       renameSync(`${path}.part`, path);
       return;
     } catch (err) {
-      if (attempt === 4) throw new Error(`Download failed for ${url}: ${String(err)}`);
+      if (attempt === 4) throw new Error(`Download failed for ${url}`, { cause: err });
       await new Promise((r) => setTimeout(r, 2000 * attempt));
     }
   }

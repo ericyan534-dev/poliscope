@@ -115,8 +115,9 @@ export class AnswerGate {
   finish(): GatedSentence[] {
     const tail = this.buffer;
     this.buffer = '';
-    const { complete, rest } = splitSentences(`${tail}\u0000`);
-    const pieces = [...complete, rest.replace(/\u0000$/, '')].filter((s) => s.trim());
+    // A closing paragraph break flushes the last sentence, finished or not.
+    const { complete, rest } = splitSentences(`${tail}\n\n`);
+    const pieces = [...complete, rest].filter((s) => s.trim());
     return pieces.map((s) => this.check(s)).filter((s): s is GatedSentence => s !== null);
   }
 

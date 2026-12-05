@@ -7,18 +7,21 @@ import { replay } from '../lib/turn.ts';
 
 export function ExamplePage() {
   const { slug = '' } = useParams();
-  const [run, setRun] = useState<FeaturedRun | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState<{ slug: string; run: FeaturedRun | null } | null>(null);
 
   useEffect(() => {
     const c = new AbortController();
-    setRun(null);
-    setFailed(false);
-    api.featured(slug.replace(/[^a-z0-9-]/g, ''), c.signal).then(setRun, (err: Error) => {
-      if (err.name !== 'AbortError') setFailed(true);
-    });
+    api.featured(slug.replace(/[^a-z0-9-]/g, ''), c.signal).then(
+      (run) => setLoaded({ slug, run }),
+      (err: Error) => {
+        if (err.name !== 'AbortError') setLoaded({ slug, run: null });
+      },
+    );
     return () => c.abort();
   }, [slug]);
+  const current = loaded && loaded.slug === slug ? loaded : null;
+  const run = current?.run ?? null;
+  const failed = current !== null && current.run === null;
 
   if (failed) {
     return (
