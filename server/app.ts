@@ -161,7 +161,9 @@ export function createApp(cfg: AppConfig) {
         res,
         429,
         'rate_limited',
-        `You have asked ${minutes > 60 ? 'today’s' : 'this hour’s'} share of questions for this demo. Try again in ${minutes > 60 ? `${Math.ceil(minutes / 60)} hours` : `${minutes} minutes`}, or open a featured example.`,
+        minutes > 60
+          ? `You have asked today’s share of questions for this demo. Try again in ${Math.ceil(minutes / 60)} hours, or open a featured example.`
+          : `You have asked ${cfg.askPer10Min} questions in ten minutes, the most this demo allows. Try again in ${minutes} minutes, or open a featured example.`,
       );
       return;
     }
