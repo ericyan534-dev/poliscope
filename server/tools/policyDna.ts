@@ -6,11 +6,19 @@ import { versionSections } from '../sources/govinfo.ts';
 
 const SIGNIFICANT = /Passed|agreed to|Reported|Became Public Law|Presented to President|Signed by President|Cloture|Motion to proceed|Vetoed|Resolving differences|conference/i;
 
-/** Floor and committee actions in (from, to]; an undated later version runs to the end of the record. */
+const PROCEDURAL = /^Motion by Senator .* to (commit|table|waive|recommit)|^Motion to (table|reconsider)|point of order/i;
+const DECISIVE = /Passed|Became Public Law|Signed by President|agreed to the Senate amendment|agree to the Senate amendment|Vetoed/i;
+
+/** Floor and committee actions in (from, to], decisive votes first; procedural motions are left out. */
 export function actionsBetween(actions: Action[], from: string | null, to: string | null): Action[] {
-  return actions.filter(
-    (a) => (!from || a.date > from) && (!to || a.date <= to) && (a.vote !== null || SIGNIFICANT.test(a.text)),
+  const inRange = actions.filter(
+    (a) =>
+      (!from || a.date > from) &&
+      (!to || a.date <= to) &&
+      (a.vote !== null || SIGNIFICANT.test(a.text)) &&
+      !PROCEDURAL.test(a.text),
   );
+  return [...inRange.filter((a) => DECISIVE.test(a.text)), ...inRange.filter((a) => !DECISIVE.test(a.text))];
 }
 
 export function amendmentsAdopted(amendments: Amendment[], from: string | null, to: string | null): Amendment[] {
