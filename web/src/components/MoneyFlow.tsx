@@ -32,7 +32,18 @@ function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] 
   return [ref, w];
 }
 
-function Sankey({ data, colourOf, title }: { data: FlowDatum[]; colourOf: (d: FlowDatum) => string; title: string }) {
+function Sankey({
+  data,
+  colourOf,
+  title,
+  amountOf,
+}: {
+  data: FlowDatum[];
+  colourOf: (d: FlowDatum) => string;
+  title: string;
+  /** Overrides a node's amount label; sums that overlap must not be added up into a total. */
+  amountOf?: (name: string, value: number) => string;
+}) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const names = Array.from(new Set(data.flatMap((d) => [d.from, d.to])));
   const leftNames = new Set(data.map((d) => d.from));
@@ -75,7 +86,7 @@ function Sankey({ data, colourOf, title }: { data: FlowDatum[]; colourOf: (d: Fl
               <rect x={x0} y={y0} width={x1 - x0} height={Math.max(2, y1 - y0)} rx={3} fill="#1b1f24" />
               <text x={left ? x0 - 8 : x1 + 8} y={(y0 + y1) / 2 + 4} textAnchor={left ? 'end' : 'start'}>
                 <tspan className="flow-label strong">{n.name.length > 30 ? `${n.name.slice(0, 29)}…` : n.name}</tspan>
-                <tspan className="flow-amount"> {money(n.value ?? 0)}</tspan>
+                <tspan className="flow-amount"> {amountOf ? amountOf(n.name, n.value ?? 0) : money(n.value ?? 0)}</tspan>
               </text>
             </g>
           );
@@ -158,7 +169,12 @@ export function MoneyFlow({ report, citation }: { report: InfluenceReport; citat
         ) : narrow ? (
           <Bars items={lobby.map((d) => ({ label: d.from, value: d.value }))} colour="var(--lobby)" />
         ) : (
-          <Sankey data={lobby} colourOf={() => '#ed8b00'} title={`Lobbying clients whose filings name ${citation}, by sum as filed`} />
+          <Sankey
+            data={lobby}
+            colourOf={() => '#ed8b00'}
+            title={`Lobbying clients whose filings name ${citation}, by sum as filed`}
+            amountOf={(name, value) => (name === citation ? `${report.lobbying.filingCount} reports name it` : money(value))}
+          />
         )}
       </section>
       <section className="panel" aria-labelledby="campaign-flow">
