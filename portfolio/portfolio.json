@@ -6,7 +6,7 @@
   "stack": ["TypeScript and React", "SQLite FTS5 with embeddings", "GovInfo bulk data"],
   "version": "1.0.0",
   "status_url": "https://poliscope.liqianyan.com/api/status",
-  "accent": "#b0241b",
+  "accent": "#003da5",
   "before_you_open": "Questions go to a server in the US; nothing you type is stored.",
   "provenance": "Begun at HackHarvard in October 2025 and rebuilt in December 2026 with a GovInfo bill index, version comparison and server-checked citations."
 }
