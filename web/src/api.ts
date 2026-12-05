@@ -8,6 +8,7 @@ import type {
   InfluenceReport,
   SectionDiff,
   StatusReport,
+  VersionChange,
   VersionsReport,
 } from '../../shared/types.ts';
 
@@ -39,6 +40,8 @@ export const api = {
   status: (signal?: AbortSignal) => getJson<StatusReport>('/api/status', signal),
   bill: (id: string, signal?: AbortSignal) => getJson<BillDetail>(`/api/bills/${id}`, signal),
   versions: (id: string, signal?: AbortSignal) => getJson<VersionsReport>(`/api/bills/${id}/versions`, signal),
+  compare: (id: string, from: string, to: string, signal?: AbortSignal) =>
+    getJson<VersionChange>(`/api/bills/${id}/compare?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, signal),
   influence: (id: string, signal?: AbortSignal) => getJson<InfluenceReport>(`/api/bills/${id}/influence`, signal),
   diff: (id: string, from: string, to: string, key: string, signal?: AbortSignal) =>
     getJson<SectionDiff>(

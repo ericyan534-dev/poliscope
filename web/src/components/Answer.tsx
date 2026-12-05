@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from 'react';
 import type { Passage } from '../../../shared/types.ts';
+import { kindClass } from '../lib/kinds.ts';
 
 interface AnswerProps {
   text: string;
@@ -44,7 +45,7 @@ function withCitations(
           return (
             <a
               key={n}
-              className="cite"
+              className={`cite ${kindClass(p.kind)}`}
               href={p.url}
               target="_blank"
               rel="noreferrer"
@@ -56,7 +57,7 @@ function withCitations(
               aria-label={`Source ${n}: ${p.label}, opens in a new tab`}
               title={p.label}
             >
-              {n}
+              <span>{n}</span>
             </a>
           );
         })}

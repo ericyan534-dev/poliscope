@@ -1,0 +1,180 @@
+// Two flows, kept apart because they are different kinds of money: lobbying spending by clients whose filings name
+// the bill, and the sources of the sponsors' campaign money. Drawn with d3-sankey; ranked bars on narrow screens.
+import { sankey, sankeyLinkHorizontal, type SankeyLink, type SankeyNode } from 'd3-sankey';
+import { useEffect, useRef, useState } from 'react';
+import type { InfluenceReport } from '../../../shared/types.ts';
+import { money } from '../lib/format.ts';
+
+interface FlowDatum {
+  from: string;
+  to: string;
+  value: number;
+}
+
+interface NodeExtra {
+  name: string;
+  side: 'left' | 'right';
+}
+interface LinkExtra {
+  colour: string;
+}
+
+function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
+  const ref = useRef<T | null>(null);
+  const [w, setW] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setW(Math.round(e!.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, w];
+}
+
+function Sankey({ data, colourOf, title }: { data: FlowDatum[]; colourOf: (d: FlowDatum) => string; title: string }) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const names = Array.from(new Set(data.flatMap((d) => [d.from, d.to])));
+  const leftNames = new Set(data.map((d) => d.from));
+  const rightCount = names.length - leftNames.size;
+  const height = Math.max(240, Math.min(560, Math.max(leftNames.size, rightCount) * 52));
+  let content = null;
+  if (width > 0) {
+    const labelRoom = Math.min(260, width * 0.32);
+    const layout = sankey<NodeExtra, LinkExtra>()
+      .nodeId((n) => n.name)
+      .nodeWidth(12)
+      .nodePadding(24)
+      .extent([
+        [labelRoom, 8],
+        [width - labelRoom, height - 8],
+      ]);
+    const graph = layout({
+      nodes: names.map((name) => ({ name, side: leftNames.has(name) ? 'left' : 'right' })),
+      links: data.map((d) => ({ source: d.from, target: d.to, value: d.value, colour: colourOf(d) })),
+    });
+    content = (
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title}>
+        <g fill="none">
+          {graph.links.map((l: SankeyLink<NodeExtra, LinkExtra>, i) => (
+            <path key={i} d={sankeyLinkHorizontal()(l) ?? ''} stroke={l.colour} strokeOpacity={0.45} strokeWidth={Math.max(1.5, l.width ?? 1)}>
+              <title>
+                {(l.source as SankeyNode<NodeExtra, LinkExtra>).name} to {(l.target as SankeyNode<NodeExtra, LinkExtra>).name}: {money(l.value)}
+              </title>
+            </path>
+          ))}
+        </g>
+        {graph.nodes.map((n: SankeyNode<NodeExtra, LinkExtra>) => {
+          const x0 = n.x0 ?? 0;
+          const x1 = n.x1 ?? 0;
+          const y0 = n.y0 ?? 0;
+          const y1 = n.y1 ?? 0;
+          const left = n.side === 'left';
+          return (
+            <g key={n.name}>
+              <rect x={x0} y={y0} width={x1 - x0} height={Math.max(2, y1 - y0)} rx={3} fill="#1b1f24" />
+              <text x={left ? x0 - 8 : x1 + 8} y={(y0 + y1) / 2 + 4} textAnchor={left ? 'end' : 'start'}>
+                <tspan className="flow-label strong">{n.name.length > 30 ? `${n.name.slice(0, 29)}…` : n.name}</tspan>
+                <tspan className="flow-amount"> {money(n.value ?? 0)}</tspan>
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    );
+  }
+  return (
+    <div className="flow-wrap" ref={ref}>
+      {content}
+    </div>
+  );
+}
+
+function Bars({ items, colour }: { items: { label: string; value: number }[]; colour: string }) {
+  const max = Math.max(...items.map((i) => i.value), 1);
+  return (
+    <ul className="bars">
+      {items.map((i) => (
+        <li key={i.label}>
+          <span className="row">
+            <span>{i.label}</span>
+            <strong>{money(i.value)}</strong>
+          </span>
+          <span className="bar" aria-hidden="true">
+            <span style={{ width: `${(i.value / max) * 100}%`, background: colour }} />
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const SOURCE_COLOUR: Record<string, string> = {
+  Individuals: '#4f585e',
+  'PACs and committees': '#ed8b00',
+  'Party committees': '#003da5',
+  'The candidate': '#00843d',
+  'Transfers and other receipts': '#b8bec7',
+};
+
+export function MoneyFlow({ report, citation }: { report: InfluenceReport; citation: string }) {
+  const [wrapRef, width] = useWidth<HTMLDivElement>();
+  const narrow = width > 0 && width < 640;
+
+  const clients = report.lobbying.clients.filter((c) => c.total > 0);
+  const top = clients.slice(0, 8);
+  const rest = clients.slice(8);
+  const lobby: FlowDatum[] = top.map((c) => ({ from: c.client, to: citation, value: c.total }));
+  if (rest.length > 0) lobby.push({ from: `${rest.length} more clients`, to: citation, value: rest.reduce((n, c) => n + c.total, 0) });
+
+  const members = report.finance.rows.filter((r) => (r.receipts ?? 0) > 0).slice(0, 6);
+  const campaign: FlowDatum[] = [];
+  for (const m of members) {
+    const label = `${m.member.name}${m.role === 'Sponsor' ? ' (sponsor)' : ''}`;
+    const parts: [string, number | null][] = [
+      ['Individuals', m.individual],
+      ['PACs and committees', m.pac],
+      ['Party committees', m.party],
+      ['The candidate', m.self],
+    ];
+    for (const [source, v] of parts) if (v && v > 0) campaign.push({ from: source, to: label, value: v });
+    // Transfers from other committees and loans make up the rest of total receipts.
+    const other = (m.receipts ?? 0) - parts.reduce((n, [, v]) => n + (v ?? 0), 0);
+    if (other > 1) campaign.push({ from: 'Transfers and other receipts', to: label, value: other });
+  }
+
+  return (
+    <div ref={wrapRef}>
+      <section className="panel" aria-labelledby="lobby-flow">
+        <h2 id="lobby-flow">Who lobbied on {citation}</h2>
+        <p className="ledger-note">
+          Each band is a client whose lobbying reports name the bill, sized by the sum as filed. These sums cover every
+          issue on those filings, and a firm’s income and its client’s own expenses can overlap.
+        </p>
+        {!report.lobbying.available ? (
+          <p className="law-text">{report.lobbying.note}</p>
+        ) : lobby.length === 0 ? (
+          <p className="law-text">No lobbying report from these years names {citation} with an amount attached.</p>
+        ) : narrow ? (
+          <Bars items={lobby.map((d) => ({ label: d.from, value: d.value }))} colour="var(--lobby)" />
+        ) : (
+          <Sankey data={lobby} colourOf={() => '#ed8b00'} title={`Lobbying clients whose filings name ${citation}, by sum as filed`} />
+        )}
+      </section>
+      <section className="panel" aria-labelledby="campaign-flow">
+        <h2 id="campaign-flow">Where the sponsors’ campaign money came from</h2>
+        <p className="ledger-note">
+          The sponsor and the cosponsors who raised the most in the {report.finance.cycle} cycle, by source of receipts.
+          This is money given to their campaigns, separate from lobbying.
+        </p>
+        {campaign.length === 0 ? (
+          <p className="law-text">The FEC has no receipts on file for these members in this cycle.</p>
+        ) : narrow ? (
+          <Bars items={members.map((m) => ({ label: `${m.member.name}${m.role === 'Sponsor' ? ' (sponsor)' : ''}`, value: m.receipts ?? 0 }))} colour="var(--money)" />
+        ) : (
+          <Sankey data={campaign} colourOf={(d) => SOURCE_COLOUR[d.from] ?? '#4f585e'} title="Campaign receipts of the sponsor and top cosponsors, by source" />
+        )}
+      </section>
+    </div>
+  );
+}

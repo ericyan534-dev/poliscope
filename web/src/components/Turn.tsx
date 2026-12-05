@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import type { BillSummary } from '../../../shared/types.ts';
 import { billLine, longDate, memberLine } from '../lib/format.ts';
 import { shownText, type TurnState } from '../lib/turn.ts';
 import { Answer } from './Answer.tsx';
@@ -18,13 +19,37 @@ interface TurnProps {
 }
 
 const ERROR_TITLES: Record<string, string> = {
-  rate_limited: 'Question limit reached',
-  budget: 'Today’s demo budget is used up',
-  off: 'PoliScope is paused',
-  bad_input: 'That question could not be read',
-  upstream: 'A source did not answer',
-  internal: 'Something went wrong',
+  rate_limited: 'You have reached the question limit for now.',
+  budget: 'Today’s demo budget is used up.',
+  off: 'PoliScope is paused.',
+  bad_input: 'That question could not be read.',
+  upstream: 'A source did not answer.',
+  internal: 'Something went wrong.',
 };
+
+/** The line colour a bill's card carries: where its route has reached. */
+export function lineOf(b: Pick<BillSummary, 'status' | 'type'>): 'house' | 'senate' | 'pres' {
+  if (b.status === 'Became law' || b.status === 'Vetoed' || b.status === 'Passed both chambers') return 'pres';
+  const origin = b.type.startsWith('h') ? 'house' : 'senate';
+  if (b.status === 'Introduced') return origin;
+  return b.status === 'Passed House' ? 'senate' : 'house';
+}
+
+function BillCard({ bill, why }: { bill: BillSummary; why?: string }) {
+  return (
+    <Link className="bill-card" to={`/bill/${bill.id}`}>
+      <span className={`bullet c-${lineOf(bill)}`} aria-hidden="true" />
+      <span className="cit">{billLine(bill)}</span>
+      <span className="title">{bill.title}</span>
+      <span className="meta">
+        <span className="nowrap">{memberLine(bill.sponsor)}</span> · {bill.status}
+        {bill.latestAction ? ` · latest action ${longDate(bill.latestAction.date)}` : ''}
+        {why ? ` · ${why}` : ''}
+      </span>
+      <span className="go">See its route, texts and money →</span>
+    </Link>
+  );
+}
 
 export function Turn({ turn, index, onAsk, busy, asked, firstRecorded }: TurnProps) {
   const [hot, setHot] = useState<number | null>(null);
@@ -34,14 +59,14 @@ export function Turn({ turn, index, onAsk, busy, asked, firstRecorded }: TurnPro
   const cited = turn.answer
     ? turn.answer.citations.map((c) => c.n)
     : Array.from(new Set(Array.from(text.matchAll(/\[(\d+)\]/g), (m) => Number(m[1]))));
+  const offers = turn.offer.filter((o) => !asked.some((q) => q.toLowerCase() === o.toLowerCase()));
 
   return (
     <article className="turn" aria-labelledby={`q${index}`}>
       <div className="turn-main">
-        <p className="label">
-          <span className="no">{String(index + 1).padStart(2, '0')}</span>
-          <span>Question</span>
-          {firstRecorded && <span className="hint">This example was recorded earlier; your own questions run live.</span>}
+        <p className="turn-kicker">
+          <span>Question {index + 1}</span>
+          {firstRecorded && <span>· This example was recorded earlier; your own questions run live.</span>}
         </p>
         <h2 className="asked" id={`q${index}`}>
           {turn.question}
@@ -49,74 +74,49 @@ export function Turn({ turn, index, onAsk, busy, asked, firstRecorded }: TurnPro
 
         {turn.steps.length > 0 && <Steps steps={turn.steps} open={running} />}
 
-        {turn.bill && (
-          <div className="bill-entry">
-            <span className="cit">{billLine(turn.bill)}</span>
-            <span className="title">{turn.bill.title}</span>
-            <span className="meta">
-              <span className="nowrap">{memberLine(turn.bill.sponsor)}</span> · {turn.bill.status}
-              {turn.bill.latestAction ? ` · latest action ${longDate(turn.bill.latestAction.date)}` : ''}
-            </span>
-            <Link className="go" to={`/bill/${turn.bill.id}`}>
-              Open the bill’s record
-            </Link>
-          </div>
-        )}
+        {turn.bill && <BillCard bill={turn.bill} />}
 
         {turn.bills.length > 0 && (
-          <div className="hits">
-            <p className="label">
-              <span className="no">1</span>
-              <span>Bills found, the closest match first. Open one to ask about it.</span>
-            </p>
-            <ul className="schedule">
-              {turn.bills.map((b) => (
-                <li key={b.id}>
-                  <Link className="row-link" to={`/bill/${b.id}`}>
-                    <span className="row-main">
-                      <span className="row-title">
-                        <span className="typed">{b.citation}</span> {b.title}
-                      </span>
-                      <span className="row-sub">
-                        <span className="nowrap">{memberLine(b.sponsor)}</span> · {b.status} · {b.congress}th Congress
-                      </span>
-                      <span className="why">{b.why}</span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <ul className="hits" aria-label="Bills found, the closest match first">
+            {turn.bills.map((b) => (
+              <li key={b.id}>
+                <BillCard bill={b} why={b.why} />
+              </li>
+            ))}
+          </ul>
         )}
 
         {turn.error && (
           <div className="error" role="alert">
-            <strong>{ERROR_TITLES[turn.error.code] ?? ERROR_TITLES.internal}</strong>
-            {turn.error.message}
+            <span className="bullet fill c-pres" aria-hidden="true" />
+            <span>
+              <strong>{ERROR_TITLES[turn.error.code] ?? ERROR_TITLES.internal}</strong>
+              {turn.error.message}
+            </span>
           </div>
         )}
 
         {turn.answer?.note && (
           <p className="note">
-            <strong>Note.</strong> {turn.answer.note}
+            <span className="bullet fill c-lobby" aria-hidden="true" />
+            <span>{turn.answer.note}</span>
           </p>
         )}
 
         {text ? (
           <>
-            <p className="label">
-              <span className="no">2</span>
-              <span>Answer</span>
-              <span className="hint">
+            <div className="answer-head">
+              <h3>Answer</h3>
+              <span>
                 {turn.answer?.mode === 'model'
-                  ? 'Written from the cited record; the server checked every citation'
+                  ? 'Written from the cited record; the server checked every citation.'
                   : turn.answer?.mode === 'record'
-                    ? 'Assembled directly from the record'
+                    ? 'Assembled directly from the record.'
                     : turn.answer?.mode === 'declined'
-                      ? 'A request for advice, answered with the record instead'
-                      : 'Arriving as each sentence is checked'}
+                      ? 'A request for advice, answered with the record instead.'
+                      : 'Each sentence appears once its citations are checked.'}
               </span>
-            </p>
+            </div>
             <Answer text={text} passages={byN} hot={hot} onHot={setHot} streaming={running} />
           </>
         ) : (
@@ -130,10 +130,10 @@ export function Turn({ turn, index, onAsk, busy, asked, firstRecorded }: TurnPro
           )
         )}
 
-        {turn.offer.length > 0 && (
+        {offers.length > 0 && (
           <div className="offer">
-            {turn.offer.filter((o) => !asked.some((q) => q.toLowerCase() === o.toLowerCase())).map((o) => (
-              <button key={o} className="btn-quiet" type="button" disabled={busy} onClick={() => onAsk(o, turn.done?.billId)}>
+            {offers.map((o) => (
+              <button key={o} className="chip" type="button" disabled={busy} onClick={() => onAsk(o, turn.done?.billId)}>
                 {o}
               </button>
             ))}

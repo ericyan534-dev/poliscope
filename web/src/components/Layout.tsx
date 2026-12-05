@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 
+/** The mark: a station stop on a line. */
 export function Mark() {
   return (
-    <svg className="brand-mark" viewBox="0 0 22 22" aria-hidden="true">
-      <rect x="1" y="1" width="20" height="20" fill="none" stroke="#b0241b" strokeWidth="2" />
-      <path d="M5 7h12M5 11h12M5 15h7" stroke="#15171b" strokeWidth="2" />
+    <svg className="brand-mark" viewBox="0 0 26 26" aria-hidden="true">
+      <rect x="0" y="10" width="26" height="6" rx="3" fill="#da291c" />
+      <circle cx="13" cy="13" r="9" fill="#ffffff" stroke="#da291c" strokeWidth="4.5" />
     </svg>
   );
 }
@@ -16,8 +17,8 @@ export function Layout({ children }: { children: ReactNode }) {
       <a className="skip" href="#main">
         Skip to content
       </a>
-      <header className="head">
-        <div className="wrap head-row">
+      <header className="band">
+        <div className="wrap band-row">
           <Link to="/" className="brand" aria-label="PoliScope home">
             <Mark />
             PoliScope
@@ -35,7 +36,7 @@ export function Layout({ children }: { children: ReactNode }) {
       </main>
       <footer className="foot">
         <div className="foot-row">
-          <span>Sources: GovInfo, Congress.gov, lda.gov and the FEC. Coverage: the 117th to 119th Congress.</span>
+          <span>Built in Boston from GovInfo, Congress.gov, lda.gov and FEC records, 117th to 119th Congress.</span>
           <a href="https://liqianyan.com">by Liqian (Eric) Yan · liqianyan.com</a>
         </div>
       </footer>

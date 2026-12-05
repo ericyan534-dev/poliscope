@@ -45,6 +45,38 @@ export function keyActions(actions: Action[], limit = 14): Action[] {
   return (key.length > 0 ? key : actions).slice(-limit);
 }
 
+const AS: Record<string, string> = {
+  ih: 'as introduced in House',
+  is: 'as introduced in Senate',
+  rh: 'as reported in House',
+  rs: 'as reported in Senate',
+  rfs: 'as referred in Senate',
+  rfh: 'as referred in House',
+  rds: 'as received in Senate',
+  rdh: 'as received in House',
+  eh: 'as passed by House',
+  es: 'as passed by Senate',
+  pcs: 'as placed on Senate calendar',
+  pch: 'as placed on House calendar',
+  eas: 'as amended and passed by Senate',
+  eah: 'as amended and passed by House',
+  enr: 'as enrolled',
+};
+
+function shortDate(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
+  const m = d.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
+  return `${m}${m.length > 3 ? '' : '.'} ${d.getUTCDate()}, ${d.getUTCFullYear()}`.replace('May.', 'May');
+}
+
+/** A citation in the manner of the Bluebook: "H.R. 5376, 117th Cong. (as passed by House, Nov. 19, 2021)". */
+export function versionCite(citation: string, congress: number, code: string, date: string | null, law: string | null): string {
+  if (code === 'publ' && law) return `Pub. L. No. ${law}${date ? ` (${date.slice(0, 4)})` : ''}`;
+  const as = AS[code] ?? `version ${code}`;
+  return `${citation}, ${ordinal(congress)} Cong. (${as}${date ? `, ${shortDate(date)}` : ''})`;
+}
+
 class PassageList {
   readonly items: Passage[] = [];
   add(p: Omit<Passage, 'n'>): number {
@@ -83,7 +115,7 @@ export function billPassages(e: BillEvidence, focus: Focus): PassageIndex {
   const ids: PassageIndex['ids'] = {
     bill: list.add({
       kind: 'bill',
-      label: `${b.citation} (${ordinal(b.congress)} Congress) on Congress.gov`,
+      label: `${b.citation}, ${ordinal(b.congress)} Cong. (${b.introduced.slice(0, 4)})`,
       url: b.url,
       text: `${b.citation} in the ${ordinal(b.congress)} Congress. Title: ${b.title}. Official title: ${b.officialTitle}. Sponsor: ${sponsor}, introduced ${longDate(b.introduced)}. Cosponsors: ${b.cosponsorCount}. Status: ${b.status}${b.law ? `, Public Law ${b.law}` : ''}. Latest action (${longDate(b.latestAction?.date)}): ${b.latestAction?.text ?? 'none recorded'}. Policy area: ${b.policyArea || 'unassigned'}.`,
     }),
@@ -100,7 +132,7 @@ export function billPassages(e: BillEvidence, focus: Focus): PassageIndex {
   if (b.summary) {
     ids.summary = list.add({
       kind: 'summary',
-      label: `Congressional Research Service summary of ${b.citation}`,
+      label: `Cong. Research Serv., Summary of ${b.citation}, ${ordinal(b.congress)} Cong.`,
       url: b.summaryUrl,
       text: b.summary.slice(0, focus.content ? 2200 : 1300),
     });
@@ -110,7 +142,7 @@ export function billPassages(e: BillEvidence, focus: Focus): PassageIndex {
   if (acts.length > 0) {
     ids.actions = list.add({
       kind: 'actions',
-      label: `Action history of ${b.citation}`,
+      label: `${b.citation}, ${ordinal(b.congress)} Cong., All Actions`,
       url: b.actionsUrl,
       text: acts.map((a) => `${a.date}: ${a.text}`).join(' | '),
     });
@@ -124,7 +156,7 @@ export function billPassages(e: BillEvidence, focus: Focus): PassageIndex {
     const names = b.cosponsors.slice(0, 8).map(memberLabel).join('; ');
     ids.cosponsors = list.add({
       kind: 'cosponsors',
-      label: `Sponsor and cosponsors of ${b.citation}`,
+      label: `${b.citation}, ${ordinal(b.congress)} Cong., Cosponsors`,
       url: b.cosponsorsUrl,
       text: `Sponsor: ${sponsor}. ${b.cosponsors.length} cosponsors${parties ? ` (${parties})` : ''}, ${original} of them original cosponsors. First listed: ${names || 'none'}.`,
     });
@@ -138,7 +170,7 @@ export function billPassages(e: BillEvidence, focus: Focus): PassageIndex {
         v.code,
         list.add({
           kind: 'version',
-          label: `${b.citation}, ${v.label} (${v.date ?? 'undated'}) on GovInfo`,
+          label: versionCite(b.citation, b.congress, v.code, v.date, b.law),
           url: v.url,
           text: `Text version "${v.label}" of ${b.citation}, dated ${v.date ? longDate(v.date) : 'without a date in the record'}${count !== undefined ? `, ${count} sections` : ''}.${
             change && change.counts.added + change.counts.removed + change.counts.changed === 0
@@ -172,7 +204,7 @@ export function billPassages(e: BillEvidence, focus: Focus): PassageIndex {
         `${c.from}>${c.to}`,
         list.add({
           kind: 'change',
-          label: `Changes from ${c.fromLabel} to ${c.toLabel}, computed by PoliScope from the GovInfo texts`,
+          label: `Comparison of ${versionCite(b.citation, b.congress, c.from, null, b.law)} with the text ${AS[c.to] ?? c.toLabel.toLowerCase()} (computed from GovInfo texts)`,
           url: to.url,
           text: `From "${fromLabel}" (${c.sectionsFrom} sections) to "${c.toLabel}" (${c.sectionsTo} sections): ${c.counts.added} sections added, ${c.counts.removed} removed, ${c.counts.changed} changed, ${c.counts.unchanged} unchanged. Added include: ${pick('added', 6) || 'none'}. Removed include: ${pick('removed', 6) || 'none'}. Changed include: ${pick('changed', 6) || 'none'}.${between ? ' The votes taken between these versions are in the action history passage.' : ''}${amends ? ` Amendments adopted in between: ${amends}.` : ''}`,
         }),
@@ -184,7 +216,7 @@ export function billPassages(e: BillEvidence, focus: Focus): PassageIndex {
     ids.sections.push(
       list.add({
         kind: 'section',
-        label: `Sec. ${s.section.num} ${s.section.heading} (${s.label})`,
+        label: `${b.citation}, ${ordinal(b.congress)} Cong. § ${s.section.num} (${s.label.toLowerCase()})`,
         url: s.url,
         text: `Section ${s.section.num}, "${s.section.heading}"${s.section.path ? `, in ${s.section.path}` : ''}: ${s.section.text.slice(0, 900)}`,
       }),
@@ -198,7 +230,7 @@ export function billPassages(e: BillEvidence, focus: Focus): PassageIndex {
       ids.lobbying.push(
         list.add({
           kind: 'lobbying',
-          label: `Lobbying report by ${c.registrants[0] ?? c.client} for ${c.client} (lda.gov)`,
+          label: `LD-2 Report, ${c.client}${c.registrants[0] && c.registrants[0] !== c.client ? ` by ${c.registrants[0]}` : ''} (${c.filings[0]!.period.replace(/\s*\(.*\)$/, '').replace(' - Report', '')} ${c.filings[0]!.year})`,
           url: c.filings[0]!.url,
           text: `${c.client} appears as the client on ${c.filings.length} lobbying report${c.filings.length === 1 ? '' : 's'} filed in ${years} whose issue descriptions name ${b.citation}, through ${c.registrants.join(', ')}. Income or expenses as filed on those reports add up to ${money(c.total)}; an outside firm's income and the client's own expenses can overlap, and each figure covers every issue on its filing.`,
         }),
@@ -208,7 +240,7 @@ export function billPassages(e: BillEvidence, focus: Focus): PassageIndex {
       ids.lobbying.push(
         list.add({
           kind: 'lobbying',
-          label: 'Senate Lobbying Disclosure Act database (lda.gov)',
+          label: 'Lobbying Disclosure Act Database, Sec’y of the Senate',
           url: 'https://lda.gov/',
           text: `No lobbying report filed in ${l.years.join(' or ')} names ${b.citation} in its issue descriptions.`,
         }),
@@ -219,7 +251,7 @@ export function billPassages(e: BillEvidence, focus: Focus): PassageIndex {
       ids.finance.push(
         list.add({
           kind: 'finance',
-          label: `${r.member.name}, ${r.cycle} campaign totals (FEC)`,
+          label: `FEC, ${r.member.name} (${r.candidateId}), ${r.cycle} Cycle Totals`,
           url: r.url!,
           text: `${r.role} ${memberLabel(r.member)}: in the ${r.cycle} election cycle the campaign committee reported ${money(r.receipts)} in total receipts, including ${money(r.individual)} from individuals, ${money(r.pac)} from political action committees and other committees, ${money(r.party)} from party committees and ${money(r.self)} from the candidate. Source: ${r.source}.`,
         }),
@@ -235,7 +267,7 @@ export function topicPassages(hits: (BillSummary & { why: string })[]): Passage[
   for (const h of hits) {
     list.add({
       kind: 'bill',
-      label: `${h.citation} (${ordinal(h.congress)} Congress) on Congress.gov`,
+      label: `${h.citation}, ${ordinal(h.congress)} Cong. (${h.introduced.slice(0, 4)})`,
       url: h.url,
       text: `${h.citation}, ${h.title}. Sponsor: ${h.sponsor ? memberLabel(h.sponsor) : 'none recorded'}. Status: ${h.status}. Latest action (${longDate(h.latestAction?.date)}): ${h.latestAction?.text ?? 'none'}. Why it matched: ${h.why}. Summary: ${h.summary.slice(0, 500) || 'none yet'}`,
     });

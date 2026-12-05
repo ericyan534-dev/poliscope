@@ -3,18 +3,15 @@ import { useId, useState, type FormEvent, type KeyboardEvent } from 'react';
 const MAX = 500;
 
 interface AskFieldProps {
-  no: string;
   label: string;
   hint?: string;
   placeholder: string;
   busy: boolean;
   onAsk: (question: string) => void;
-  initial?: string;
-  autoFocus?: boolean;
 }
 
-export function AskField({ no, label, hint, placeholder, busy, onAsk, initial = '', autoFocus }: AskFieldProps) {
-  const [value, setValue] = useState(initial);
+export function AskField({ label, hint, placeholder, busy, onAsk }: AskFieldProps) {
+  const [value, setValue] = useState('');
   const id = useId();
   const trimmed = value.trim();
 
@@ -38,12 +35,11 @@ export function AskField({ no, label, hint, placeholder, busy, onAsk, initial = 
 
   return (
     <form onSubmit={submit} aria-busy={busy}>
-      <label className="label" htmlFor={id}>
-        <span className="no">{no}</span>
-        <span>{label}</span>
-        {hint && <span className="hint">{hint}</span>}
+      <label className="ask-label" htmlFor={id}>
+        {label}
+        {hint && <span className="hint"> {hint}</span>}
       </label>
-      <div className="field">
+      <div className="ask">
         <textarea
           id={id}
           rows={2}
@@ -52,16 +48,15 @@ export function AskField({ no, label, hint, placeholder, busy, onAsk, initial = 
           placeholder={placeholder}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={onKey}
-          autoFocus={autoFocus}
           aria-describedby={`${id}-count`}
         />
         <button className="btn" type="submit" disabled={busy}>
-          {busy ? 'Answering…' : 'Ask PoliScope'}
+          {busy ? 'Answering…' : 'Ask'}
         </button>
       </div>
-      <div className="field-foot">
+      <div className="ask-foot">
         <span>Press Enter to ask. Shift and Enter starts a new line.</span>
-        <span id={`${id}-count`} className="typed">
+        <span id={`${id}-count`}>
           {value.length}/{MAX}
         </span>
       </div>

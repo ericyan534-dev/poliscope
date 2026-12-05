@@ -1,16 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom';
-import type {
-  BillDetail,
-  ChangedSection,
-  InfluenceReport,
-  SectionDiff,
-  VersionChange,
-  VersionsReport,
-} from '../../../shared/types.ts';
+import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import type { BillDetail, ChangedSection, InfluenceReport, SectionDiff, VersionChange } from '../../../shared/types.ts';
 import { api, ApiError } from '../api.ts';
+import { MoneyFlow } from '../components/MoneyFlow.tsx';
+import { RouteMap } from '../components/RouteMap.tsx';
 import { Thread } from '../components/Thread.tsx';
 import { longDate, memberLine, money, ordinal } from '../lib/format.ts';
+import { currentStation, routeOf, type Station } from '../lib/route.ts';
 
 type Load<T> = { state: 'loading' } | { state: 'ok'; data: T } | { state: 'error'; message: string };
 
@@ -38,8 +34,11 @@ function useLoad<T>(fn: (signal: AbortSignal) => Promise<T>, deps: string[]): Lo
 function Failure({ message }: { message: string }) {
   return (
     <div className="error" role="alert">
-      <strong>This part could not load</strong>
-      {message}
+      <span className="bullet fill c-pres" aria-hidden="true" />
+      <span>
+        <strong>This part could not load.</strong>
+        {message}
+      </span>
     </div>
   );
 }
@@ -47,7 +46,7 @@ function Failure({ message }: { message: string }) {
 function Loading({ what }: { what: string }) {
   return (
     <div>
-      <p className="answer-mode">{what}</p>
+      <p className="section-sub">{what}</p>
       <div className="skeleton" aria-hidden="true">
         <span />
         <span />
@@ -57,8 +56,19 @@ function Loading({ what }: { what: string }) {
   );
 }
 
+const EXPLAIN: Record<Station['id'], string> = {
+  introduced: 'A member files the bill and it receives its number. Most bills go no further than this stop.',
+  committee: 'A committee studies the bill and may hold hearings, rewrite it and vote to report it to the full chamber.',
+  'passed-origin': 'The full chamber debated and voted to pass the bill; its text at this stop is the engrossed version.',
+  'other-chamber': 'The other chamber received the bill and sent it to committee or placed it on its calendar.',
+  'passed-other': 'The other chamber passed the bill, often with its own amendment that rewrites some or all of it.',
+  resolving: 'Both chambers must pass the same text, by agreeing to the other’s amendment or through a conference.',
+  president: 'The enrolled bill, identical in both chambers, goes to the President to sign or veto.',
+  law: 'Signed bills become public law and receive a law number; a veto returns the bill to Congress.',
+};
+
 export function BillPage() {
-  const { id = '', tab = 'overview' } = useParams();
+  const { id = '', tab = 'record' } = useParams();
   const bill = useLoad((s) => api.bill(id, s), [id]);
 
   if (bill.state === 'loading') {
@@ -84,430 +94,577 @@ export function BillPage() {
           {b.citation} · {ordinal(b.congress)} Congress
         </p>
         <h1>{b.title}</h1>
-        <dl className="facts">
-          <div>
-            <dt>Sponsor</dt>
-            <dd>{memberLine(b.sponsor)}</dd>
-          </div>
-          <div>
-            <dt>Status</dt>
-            <dd>
-              {b.status}
-              {b.law ? <span className="nowrap">, Pub.&nbsp;L.&nbsp;{b.law}</span> : ''}
-            </dd>
-          </div>
-          <div>
-            <dt>Introduced</dt>
-            <dd>{longDate(b.introduced)}</dd>
-          </div>
-          <div>
-            <dt>Cosponsors</dt>
-            <dd>{b.cosponsorCount}</dd>
-          </div>
-        </dl>
+        <ul className="bill-meta">
+          <li>
+            Sponsor <strong className="nowrap">{memberLine(b.sponsor)}</strong>
+          </li>
+          <li>
+            Status <strong>{b.status}</strong>
+            {b.law ? <strong className="nowrap">, Pub. L. No. {b.law}</strong> : null}
+          </li>
+          <li>
+            Cosponsors <strong>{b.cosponsorCount}</strong>
+          </li>
+        </ul>
       </header>
+      <Route bill={b} />
       <nav className="tabs" aria-label="Bill record">
         <NavLink to={`/bill/${b.id}`} end>
-          Overview
+          The record
         </NavLink>
-        <NavLink to={`/bill/${b.id}/versions`}>Versions ({b.versions.length})</NavLink>
+        <NavLink to={`/bill/${b.id}/changes`}>
+          What changed
+          <span className="sr-only"> between versions</span>
+        </NavLink>
         <NavLink to={`/bill/${b.id}/money`}>
           <span className="wide-only">Lobbying and money</span>
           <span className="narrow-only">Money</span>
         </NavLink>
       </nav>
       <div className="tab-body">
-        {tab === 'versions' ? <Versions bill={b} /> : tab === 'money' ? <Money bill={b} /> : <Overview bill={b} />}
+        {tab === 'changes' ? <Changes bill={b} /> : tab === 'money' ? <Money bill={b} /> : <Record bill={b} />}
       </div>
       <Thread key={b.id} billId={b.id} billCitation={b.citation} />
     </div>
   );
 }
 
-function Overview({ bill: b }: { bill: BillDetail }) {
-  const [all, setAll] = useState(false);
-  const actions = [...b.actions].reverse();
-  const shown = all ? actions : actions.slice(0, 8);
+function Route({ bill }: { bill: BillDetail }) {
+  const navigate = useNavigate();
+  const route = useMemo(() => routeOf(bill), [bill]);
+  const here = currentStation(route);
+  const [selected, setSelected] = useState<Station['id']>(here.id);
+  const st = route.find((s) => s.id === selected) ?? here;
+  const allTexts = route.flatMap((s) => s.versions);
+
   return (
-    <div className="prose-grid">
-      <section className="prose">
-        <p className="label">
-          <span className="no">1</span>
-          <span>Summary by the Congressional Research Service</span>
-        </p>
-        {b.summary ? (
-          b.summary.split('\n').map((p, i) => <p key={i}>{p}</p>)
-        ) : (
-          <p>The Congressional Research Service has yet to publish a summary of this bill.</p>
-        )}
+    <section className="route" aria-labelledby="route-title">
+      <div className="route-head">
+        <h2 id="route-title">The bill’s route</h2>
         <p>
-          <a href={b.summaryUrl} target="_blank" rel="noreferrer">
-            Read the summary on Congress.gov ↗
-          </a>
+          Latest stop: <strong>{here.label}</strong>
+          {here.date ? `, ${longDate(here.date)}` : ''}. Select a stop to see what happened there.
         </p>
-      </section>
-      <section style={{ marginTop: 32 }}>
-        <p className="label">
-          <span className="no">2</span>
-          <span>Action history, latest first</span>
-          {b.source.freshness && <span className="hint">{b.source.freshness}</span>}
-        </p>
-        <ol className="actions-list">
-          {shown.map((a, i) => (
-            <li key={i}>
-              <time dateTime={a.date}>{a.date}</time>
-              <span>
-                {a.text}
-                {a.vote && (
-                  <>
-                    {' '}
-                    <a href={a.vote.url} target="_blank" rel="noreferrer">
-                      Roll call {a.vote.roll} ↗
+      </div>
+      <RouteMap
+        stops={route.map((s) => ({ id: s.id, label: s.label, line: s.line, reached: s.reached, date: s.date, texts: s.versions.length }))}
+        selected={st.id}
+        current={here.id}
+        onSelect={(sid) => setSelected(sid as Station['id'])}
+        label={`Route of ${bill.citation} through Congress`}
+      />
+      <div className="station-panel" aria-live="polite">
+        <div>
+          <h3>{st.label}</h3>
+          <p className="explain">
+            {st.reached
+              ? EXPLAIN[st.id]
+              : `This stop is still ahead of ${bill.citation}. ${EXPLAIN[st.id]}`}
+          </p>
+          {st.versions.length > 0 && (
+            <div className="station-versions">
+              {st.versions.map((v) => {
+                const i = allTexts.findIndex((x) => x.code === v.code);
+                const prev = allTexts[i - 1];
+                return (
+                  <span key={v.code} className="station-versions">
+                    <a className="chip" href={v.url} target="_blank" rel="noreferrer">
+                      Read “{v.label}” on GovInfo
                     </a>
-                  </>
-                )}
-              </span>
-            </li>
-          ))}
-        </ol>
-        {actions.length > 8 && (
-          <button className="btn-quiet" type="button" style={{ marginTop: 12 }} onClick={() => setAll((v) => !v)}>
-            {all ? 'Show the latest eight actions' : `Show all ${actions.length} actions`}
-          </button>
-        )}
-        <p style={{ fontSize: 'var(--t-15)' }}>
-          <a href={b.actionsUrl} target="_blank" rel="noreferrer">
-            All actions on Congress.gov ↗
-          </a>{' '}
-          ·{' '}
-          <a href={b.source.billStatusUrl} target="_blank" rel="noreferrer">
-            Status file on GovInfo ↗
-          </a>
-        </p>
-      </section>
-    </div>
-  );
-}
-
-function Versions({ bill }: { bill: BillDetail }) {
-  const [params, setParams] = useSearchParams();
-  const report = useLoad((s) => api.versions(bill.id, s), [bill.id]);
-  const open = params.get('change');
-  if (bill.versions.length === 0) {
-    return <p className="prose">GovInfo has published no text of this bill yet.</p>;
-  }
-  if (report.state === 'loading') return <Loading what={`Reading ${bill.versions.length} text versions from GovInfo and comparing them…`} />;
-  if (report.state === 'error') return <Failure message={report.message} />;
-  const r: VersionsReport = report.data;
-  return (
-    <ol className="versions" aria-label="Text versions">
-      {r.versions.map((v, i) => {
-        const change = r.changes.find((c) => c.to === v.code);
-        const key = change ? `${change.from}..${change.to}` : '';
-        return (
-          <li key={v.code}>
-            {change && (
-              <ChangeRow
-                change={change}
-                open={open === key}
-                onToggle={() => {
-                  const next = new URLSearchParams(params);
-                  if (open === key) next.delete('change');
-                  else next.set('change', key);
-                  next.delete('sec');
-                  setParams(next, { replace: true });
-                }}
-                billId={bill.id}
-              />
-            )}
-            <div className="version">
-              <time dateTime={v.date ?? undefined}>{v.date ?? 'No date on file'}</time>
-              <span>
-                <span className="vlabel">{v.label}</span>
-                <span className="row-sub">
-                  Version {i + 1} of {r.versions.length}
-                  {change ? ` · ${change.sectionsTo} sections` : r.changes[0] ? ` · ${r.changes[0].sectionsFrom} sections` : ''}
-                </span>
-              </span>
-              <a href={v.url} target="_blank" rel="noreferrer">
-                GovInfo ↗
-              </a>
+                    {prev && (
+                      <button
+                        type="button"
+                        className="chip"
+                        onClick={() => navigate(`/bill/${bill.id}/changes?from=${prev.code}&to=${v.code}`)}
+                      >
+                        Compare with the text before it
+                      </button>
+                    )}
+                  </span>
+                );
+              })}
             </div>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-function ChangeRow({
-  change: c,
-  open,
-  onToggle,
-  billId,
-}: {
-  change: VersionChange;
-  open: boolean;
-  onToggle: () => void;
-  billId: string;
-}) {
-  const total = c.counts.added + c.counts.removed + c.counts.changed;
-  return (
-    <div className="change">
-      <p className="change-title">
-        From {c.fromLabel} to {c.toLabel}
-      </p>
-      <div className="counts">
-        <span className="add">+{c.counts.added} added</span>
-        <span className="del">−{c.counts.removed} removed</span>
-        <span className="chg">~{c.counts.changed} changed</span>
-        <span className="same">={c.counts.unchanged} unchanged</span>
-      </div>
-      {(c.between.length > 0 || c.amendmentsAdopted.length > 0) && (
-        <ul className="between">
-          {c.between
-            .filter((a) => a.vote || /Passed|Became|agreed/i.test(a.text))
-            .slice(0, 3)
-            .map((a, i) => (
-              <li key={i}>
-                <span className="typed">{a.date}</span> {a.text}
-              </li>
-            ))}
-          {c.amendmentsAdopted.length > 0 && (
-            <li>
-              Amendments adopted in between: {c.amendmentsAdopted.length}, including{' '}
-              <a href={c.amendmentsAdopted[0]!.url} target="_blank" rel="noreferrer">
-                {c.amendmentsAdopted[0]!.label}
-              </a>
-              {c.amendmentsAdopted[0]!.sponsor ? ` by ${c.amendmentsAdopted[0]!.sponsor}` : ''}
-            </li>
           )}
-        </ul>
-      )}
-      {total > 0 && (
-        <button className="btn-quiet" type="button" aria-expanded={open} onClick={onToggle}>
-          {open ? 'Close the section list' : total === 1 ? 'Read the changed section' : `Read the ${total} changed sections`}
-        </button>
-      )}
-      {open && <Sections change={c} billId={billId} />}
-    </div>
-  );
-}
-
-const FILTERS: { id: 'all' | ChangedSection['status']; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'changed', label: 'Changed' },
-  { id: 'added', label: 'Added' },
-  { id: 'removed', label: 'Removed' },
-];
-
-function Sections({ change: c, billId }: { change: VersionChange; billId: string }) {
-  const [params, setParams] = useSearchParams();
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all');
-  const [text, setText] = useState('');
-  const sec = params.get('sec');
-  const list = useMemo(
-    () =>
-      c.sections.filter(
-        (s) =>
-          (filter === 'all' || s.status === filter) &&
-          (!text || `${s.num} ${s.heading} ${s.path}`.toLowerCase().includes(text.toLowerCase())),
-      ),
-    [c.sections, filter, text],
-  );
-  return (
-    <div className="sections-panel">
-      <div className="filters" role="group" aria-label="Filter sections">
-        {FILTERS.map((f) => (
-          <button key={f.id} type="button" className="btn-quiet" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
-            {f.label}
-          </button>
-        ))}
-        <input
-          type="search"
-          placeholder="Filter by heading or number"
-          aria-label="Filter sections by heading or number"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-      </div>
-      <ul className="sec-list">
-        {list.slice(0, 300).map((s) => (
-          <li key={`${s.status}-${s.key}`}>
-            <button
-              type="button"
-              aria-pressed={sec === s.key}
-              onClick={() => {
-                const next = new URLSearchParams(params);
-                next.set('sec', s.key);
-                setParams(next, { replace: true });
-              }}
-            >
-              <span className="num">§ {s.num || '—'}</span>
-              <span>
-                {s.heading || 'Untitled section'}
-                <span className="path">{s.path}</span>
-              </span>
-              <span className="tag" data-s={s.status}>
-                {s.status === 'changed' ? `+${s.wordsAdded ?? 0} −${s.wordsRemoved ?? 0} words` : s.status}
-              </span>
-            </button>
-          </li>
-        ))}
-        {list.length === 0 && <li style={{ padding: 12 }}>No section matches this filter.</li>}
-      </ul>
-      {sec && <DiffView billId={billId} from={c.from} to={c.to} sectionKey={sec} />}
-    </div>
-  );
-}
-
-function DiffView({ billId, from, to, sectionKey }: { billId: string; from: string; to: string; sectionKey: string }) {
-  const d = useLoad((s) => api.diff(billId, from, to, sectionKey, s), [billId, from, to, sectionKey]);
-  if (d.state === 'loading') return <div className="diff"><Loading what="Comparing the section word by word…" /></div>;
-  if (d.state === 'error') return <div className="diff"><Failure message={d.message} /></div>;
-  const diff: SectionDiff = d.data;
-  return (
-    <section className="diff" aria-label={`Changes to ${diff.heading}`}>
-      <h4>{diff.heading}</h4>
-      <div className="links">
-        <span>
-          <del>struck</del> text left the bill; <ins>marked</ins> text entered it.
-        </span>
-        <a href={diff.fromUrl} target="_blank" rel="noreferrer">
-          Earlier text on GovInfo ↗
-        </a>
-        <a href={diff.toUrl} target="_blank" rel="noreferrer">
-          Later text on GovInfo ↗
-        </a>
-      </div>
-      <div className="diff-text" tabIndex={0}>
-        {diff.ops.map((o, i) => {
-          const text = breakAtEnumerators(o.text);
-          return o.op === 'eq' ? <span key={i}>{text}</span> : o.op === 'ins' ? <ins key={i}>{text}</ins> : <del key={i}>{text}</del>;
-        })}
+        </div>
+        <div>
+          {st.actions.length > 0 ? (
+            <ol className="station-actions" aria-label={`Actions at ${st.label}`}>
+              {st.actions.slice(-6).map((a, i) => (
+                <li key={i}>
+                  <time dateTime={a.date}>{longDate(a.date)}</time>
+                  <span>
+                    {a.text}
+                    {a.vote && (
+                      <>
+                        {' '}
+                        <a href={a.vote.url} target="_blank" rel="noreferrer">
+                          Roll call {a.vote.roll}
+                        </a>
+                      </>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+          {st.actions.length > 6 && <p className="explain">The last six of {st.actions.length} actions at this stop.</p>}
+        </div>
       </div>
     </section>
   );
 }
 
-function Money({ bill }: { bill: BillDetail }) {
-  const inf = useLoad((s) => api.influence(bill.id, s), [bill.id]);
-  if (inf.state === 'loading') return <Loading what="Searching Senate lobbying reports and FEC records…" />;
-  if (inf.state === 'error') return <Failure message={inf.message} />;
-  const r: InfluenceReport = inf.data;
-  const l = r.lobbying;
+function Record({ bill: b }: { bill: BillDetail }) {
+  const [all, setAll] = useState(false);
+  const [fullSummary, setFullSummary] = useState(false);
+  const paras = b.summary ? b.summary.split('\n') : [];
+  const shownParas = fullSummary ? paras : paras.slice(0, 5);
+  const actions = [...b.actions].reverse();
+  const shown = all ? actions : actions.slice(0, 8);
   return (
-    <div>
-      <p className="label">
-        <span className="no">1</span>
-        <span>Lobbying reports that name {bill.citation}</span>
-        <span className="hint">
-          {l.available ? `${l.filingCount} reports filed in ${l.years.join(' and ')}, from lda.gov` : ''}
-        </span>
-      </p>
-      {!l.available ? (
-        <Failure message={l.note ?? 'The lobbying database did not answer.'} />
-      ) : l.clients.length === 0 ? (
-        <p className="prose">
-          None of the lobbying reports filed in {l.years.join(' or ')} name {bill.citation} in their issue descriptions.
-        </p>
-      ) : (
-        <>
-          <p className="ledger-note">
-            Sums are the income or expenses as filed. An outside firm reports its income from a client and a client
-            lobbying for itself reports its expenses, so the two can overlap; each figure covers every issue on its
-            filing, this bill among them.
-          </p>
-        <div className="table-wrap">
-          <table className="ledger">
-            <thead>
-              <tr>
-                <th>Client</th>
-                <th>Filed by</th>
-                <th className="n">Reports</th>
-                <th className="n">Sum as filed</th>
-                <th>Filings</th>
-              </tr>
-            </thead>
-            <tbody>
-              {l.clients.map((c) => (
-                <tr key={c.client}>
-                  <td>{c.client}</td>
-                  <td>{c.registrants.join('; ')}</td>
-                  <td className="n">{c.filings.length}</td>
-                  <td className="n">{money(c.total)}</td>
-                  <td>
-                    {c.filings.slice(0, 4).map((f, i) => (
-                      <span key={f.uuid}>
-                        {i > 0 && ', '}
-                        <a href={f.url} target="_blank" rel="noreferrer" aria-label={`${c.client} report by ${f.filer}, ${f.year} ${f.period}`}>
-                          {f.period.replace(/\s*\(.*\)$/, '').replace(' - Report', '').replace(/(\d)(st|nd|rd|th) Quarter/, 'Q$1')} {f.year}
-                          {c.registrants.length > 1 ? `, ${f.filer}` : ''}
-                        </a>
-                      </span>
-                    ))}
-                    {c.filings.length > 4 && <span className="sub">and {c.filings.length - 4} more</span>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+    <div className="overview">
+      <section className="panel">
+        <h2>What the bill does</h2>
+        <div className="law-text">
+          {b.summary ? (
+            shownParas.map((p, i) => <p key={i}>{p}</p>)
+          ) : (
+            <p>The Congressional Research Service has yet to publish a summary of this bill.</p>
+          )}
         </div>
-        </>
-      )}
-
-      <p className="label" style={{ marginTop: 36 }}>
-        <span className="no">2</span>
-        <span>Campaign money raised by the sponsor and cosponsors, {r.finance.cycle} cycle</span>
-        <span className="hint">From the Federal Election Commission</span>
-      </p>
-      <div className="table-wrap">
-        <table className="ledger">
-          <thead>
-            <tr>
-              <th>Member</th>
-              <th className="n">Total receipts</th>
-              <th className="n">Individuals</th>
-              <th className="n">PACs and committees</th>
-              <th className="n">Party</th>
-              <th>Record</th>
-            </tr>
-          </thead>
-          <tbody>
-            {r.finance.rows.map((row) => (
-              <tr key={row.member.bioguideId}>
-                <td>
-                  {row.member.name}
-                  <span className="sub">
-                    {row.role} · {row.member.party}-{row.member.state}
-                    {row.member.district ? `-${row.member.district}` : ''}
-                    {row.cycle !== r.finance.cycle ? ` · figures from the ${row.cycle} cycle` : ''}
-                  </span>
-                </td>
-                <td className="n">{money(row.receipts)}</td>
-                <td className="n">{money(row.individual)}</td>
-                <td className="n">{money(row.pac)}</td>
-                <td className="n">{money(row.party)}</td>
-                <td>
-                  {row.url ? (
-                    <a href={row.url} target="_blank" rel="noreferrer" aria-label={`${row.member.name} on fec.gov`}>
-                      fec.gov ↗
-                    </a>
-                  ) : (
-                    <span className="sub">No FEC candidate id on record</span>
-                  )}
-                  {row.source !== 'none' && <span className="sub">{row.source}</span>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+        {paras.length > 5 && (
+          <button className="chip show-all" type="button" aria-expanded={fullSummary} onClick={() => setFullSummary((v) => !v)}>
+            {fullSummary ? 'Show the opening only' : `Read the full summary (${paras.length} paragraphs)`}
+          </button>
+        )}
+        <div className="link-row">
+          <a href={b.summaryUrl} target="_blank" rel="noreferrer">
+            Summary by the Congressional Research Service on Congress.gov
+          </a>
+        </div>
+      </section>
+      <section className="panel">
+        <h2>Every action, latest first</h2>
+        {b.source.freshness && <p className="section-sub">{b.source.freshness}.</p>}
+        <ol className="station-actions">
+          {shown.map((a, i) => (
+            <li key={i}>
+              <time dateTime={a.date}>{longDate(a.date)}</time>
+              <span>{a.text}</span>
+            </li>
+          ))}
+        </ol>
+        {actions.length > 8 && (
+          <button className="chip show-all" type="button" onClick={() => setAll((v) => !v)}>
+            {all ? 'Show the latest eight' : `Show all ${actions.length} actions`}
+          </button>
+        )}
+        <div className="link-row">
+          <a href={b.actionsUrl} target="_blank" rel="noreferrer">
+            All actions on Congress.gov
+          </a>
+          <a href={b.source.billStatusUrl} target="_blank" rel="noreferrer">
+            Status file on GovInfo
+          </a>
+        </div>
+      </section>
     </div>
+  );
+}
+
+/** The default pair to compare: the text one chamber passed against the other chamber's, else first against last. */
+function defaultPair(bill: BillDetail): [string, string] | null {
+  const route = routeOf(bill);
+  const texts = route.flatMap((s) => s.versions.map((v) => ({ v, at: s.id })));
+  if (texts.length < 2) return null;
+  const origin = [...texts].reverse().find((t) => t.at === 'passed-origin' || t.at === 'other-chamber');
+  const other = texts.find((t) => t.at === 'passed-other');
+  if (origin && other) return [origin.v.code, other.v.code];
+  return [texts[0]!.v.code, texts.at(-1)!.v.code];
+}
+
+function Changes({ bill }: { bill: BillDetail }) {
+  const [params, setParams] = useSearchParams();
+  const pair = defaultPair(bill);
+  const from = params.get('from') ?? pair?.[0] ?? '';
+  const to = params.get('to') ?? pair?.[1] ?? '';
+  const route = useMemo(() => routeOf(bill), [bill]);
+  const stationOf = (code: string) => route.find((s) => s.versions.some((v) => v.code === code));
+
+  if (!pair) {
+    return (
+      <section className="panel">
+        <h2>What changed</h2>
+        <p className="law-text">
+          {bill.versions.length === 1
+            ? `GovInfo has one published text of ${bill.citation} so far, so there is nothing to compare yet.`
+            : `GovInfo has published no text of ${bill.citation} yet.`}
+        </p>
+        {bill.versions[0] && (
+          <a className="chip" href={bill.versions[0].url} target="_blank" rel="noreferrer">
+            Read “{bill.versions[0].label}” on GovInfo
+          </a>
+        )}
+      </section>
+    );
+  }
+
+  const set = (key: 'from' | 'to', value: string) => {
+    const next = new URLSearchParams(params);
+    next.set('from', key === 'from' ? value : from);
+    next.set('to', key === 'to' ? value : to);
+    next.delete('sec');
+    setParams(next, { replace: true });
+  };
+  const option = (v: BillDetail['versions'][number]) => (
+    <option key={v.code} value={v.code}>
+      {v.label}
+      {v.date ? `, ${longDate(v.date)}` : ''} ({stationOf(v.code)?.label ?? 'text'})
+    </option>
+  );
+
+  return (
+    <section className="panel" aria-labelledby="changes-title">
+      <h2 id="changes-title">Compare any two published texts</h2>
+      <div className="pair">
+        <label>
+          Earlier text
+          <select value={from} onChange={(e) => set('from', e.target.value)}>
+            {bill.versions.map(option)}
+          </select>
+        </label>
+        <span className="arrow" aria-hidden="true">
+          →
+        </span>
+        <label>
+          Later text
+          <select value={to} onChange={(e) => set('to', e.target.value)}>
+            {bill.versions.map(option)}
+          </select>
+        </label>
+      </div>
+      {from === to ? (
+        <p className="change-sentence">Pick two different texts to compare.</p>
+      ) : (
+        <Comparison bill={bill} from={from} to={to} />
+      )}
+    </section>
+  );
+}
+
+const FILTERS: { id: 'all' | ChangedSection['status']; label: string }[] = [
+  { id: 'all', label: 'All changes' },
+  { id: 'changed', label: 'Rewritten' },
+  { id: 'added', label: 'Added' },
+  { id: 'removed', label: 'Removed' },
+];
+
+function Comparison({ bill, from, to }: { bill: BillDetail; from: string; to: string }) {
+  const cmp = useLoad((s) => api.compare(bill.id, from, to, s), [bill.id, from, to]);
+  const [params, setParams] = useSearchParams();
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all');
+  const [text, setText] = useState('');
+
+  if (cmp.state === 'loading') return <Loading what="Reading both texts from GovInfo and comparing them section by section…" />;
+  if (cmp.state === 'error') return <Failure message={cmp.message} />;
+  const c: VersionChange = cmp.data;
+  const list = c.sections.filter(
+    (s) =>
+      (filter === 'all' || s.status === filter) &&
+      (!text || `${s.num} ${s.heading} ${s.path}`.toLowerCase().includes(text.toLowerCase())),
+  );
+  const sec = params.get('sec') ?? c.sections.find((s) => s.status === 'changed')?.key ?? c.sections[0]?.key ?? null;
+  const votes = c.between.filter((a) => a.vote || /Passed|Became|agreed/i.test(a.text)).slice(0, 4);
+
+  return (
+    <>
+      <p className="change-sentence">
+        From “{c.fromLabel}” to “{c.toLabel}”, {c.counts.added} sections were added, {c.counts.removed} removed and{' '}
+        {c.counts.changed} rewritten; {c.counts.unchanged} stayed the same.
+      </p>
+      <ul className="counts" aria-label="Sections compared">
+        <li>
+          <strong>{c.sectionsFrom}</strong> sections before
+        </li>
+        <li>
+          <strong>{c.sectionsTo}</strong> sections after
+        </li>
+        <li className="c-house">
+          <strong>{c.counts.added}</strong> added
+        </li>
+        <li className="c-pres">
+          <strong>{c.counts.removed}</strong> removed
+        </li>
+        <li className="c-senate">
+          <strong>{c.counts.changed}</strong> rewritten
+        </li>
+      </ul>
+      {(votes.length > 0 || c.amendmentsAdopted.length > 0) && (
+        <ul className="between" aria-label="Recorded between the two texts">
+          {votes.map((a, i) => (
+            <li key={i}>
+              {longDate(a.date)}: {a.text}{' '}
+              {a.vote && (
+                <a href={a.vote.url} target="_blank" rel="noreferrer">
+                  Roll call {a.vote.roll}
+                </a>
+              )}
+            </li>
+          ))}
+          {c.amendmentsAdopted.length > 0 && (
+            <li>
+              {c.amendmentsAdopted.length} amendments adopted in between, including{' '}
+              <a href={c.amendmentsAdopted[0]!.url} target="_blank" rel="noreferrer">
+                {c.amendmentsAdopted[0]!.label}
+              </a>
+              {c.amendmentsAdopted[0]!.sponsor ? ` by ${c.amendmentsAdopted[0]!.sponsor}` : ''}.
+            </li>
+          )}
+        </ul>
+      )}
+      {c.sections.length === 0 ? (
+        <p className="change-sentence">The two texts match section for section.</p>
+      ) : (
+        <div className="reader">
+          <div>
+            <div className="filters" role="group" aria-label="Show sections">
+              {FILTERS.map((f) => (
+                <button key={f.id} type="button" className="chip" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+                  {f.label}
+                </button>
+              ))}
+              <input
+                type="search"
+                placeholder="Find a section by heading or number"
+                aria-label="Find a section by heading or number"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+              />
+            </div>
+            <ul className="sec-list" aria-label={`${list.length} sections`}>
+              {list.slice(0, 400).map((s) => (
+                <li key={`${s.status}-${s.key}`}>
+                  <button
+                    type="button"
+                    aria-pressed={sec === s.key}
+                    onClick={() => {
+                      const next = new URLSearchParams(params);
+                      next.set('from', from);
+                      next.set('to', to);
+                      next.set('sec', s.key);
+                      setParams(next, { replace: true });
+                    }}
+                  >
+                    <span className="num">§ {s.num || '—'}</span>
+                    <span>{s.heading || 'Section without a heading'}</span>
+                    {s.path && <span className="path">{s.path}</span>}
+                    <span className="tag" data-s={s.status}>
+                      {s.status === 'changed'
+                        ? `Rewritten: ${s.wordsAdded ?? 0} words in, ${s.wordsRemoved ?? 0} out`
+                        : s.status === 'added'
+                          ? 'Added'
+                          : 'Removed'}
+                    </span>
+                  </button>
+                </li>
+              ))}
+              {list.length === 0 && <li style={{ padding: 12 }}>No section matches this filter.</li>}
+            </ul>
+          </div>
+          {sec ? <DiffView billId={bill.id} from={from} to={to} sectionKey={sec} /> : <div />}
+        </div>
+      )}
+    </>
   );
 }
 
 /** Starts a new line at each subsection marker, "(a)", "(1)", "(A)", "(ii)", so a long section reads like the bill. */
 function breakAtEnumerators(text: string): string {
   return text.replace(/ (?=\((?:[a-z]{1,4}|[0-9]{1,3}|[A-Z]{1,3})\) )/g, '\n');
+}
+
+function DiffView({ billId, from, to, sectionKey }: { billId: string; from: string; to: string; sectionKey: string }) {
+  const d = useLoad((s) => api.diff(billId, from, to, sectionKey, s), [billId, from, to, sectionKey]);
+  const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 720px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 720px)');
+    const on = () => setNarrow(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  if (d.state === 'loading') return <div className="panel diff"><Loading what="Comparing the section word by word…" /></div>;
+  if (d.state === 'error') return <div className="panel diff"><Failure message={d.message} /></div>;
+  const diff: SectionDiff = d.data;
+  const left = diff.ops.filter((o) => o.op !== 'ins');
+  const right = diff.ops.filter((o) => o.op !== 'del');
+  return (
+    <section className="diff" aria-label={`Changes to ${diff.heading}`}>
+      <h3>{diff.heading}</h3>
+      <div className="legend">
+        <span>
+          <del>Struck</del> words left the bill; <ins>marked</ins> words entered it.
+        </span>
+        <a href={diff.fromUrl} target="_blank" rel="noreferrer">
+          Earlier text on GovInfo
+        </a>
+        <a href={diff.toUrl} target="_blank" rel="noreferrer">
+          Later text on GovInfo
+        </a>
+      </div>
+      {narrow ? (
+        <div className="diff-text" tabIndex={0}>
+          {diff.ops.map((o, i) => {
+            const t = breakAtEnumerators(o.text);
+            return o.op === 'eq' ? <span key={i}>{t}</span> : o.op === 'ins' ? <ins key={i}>{t}</ins> : <del key={i}>{t}</del>;
+          })}
+        </div>
+      ) : (
+        <div className="diff-cols">
+          <div>
+            <h4>Earlier text</h4>
+            <div className="diff-text" tabIndex={0}>
+              {left.map((o, i) =>
+                o.op === 'eq' ? <span key={i}>{breakAtEnumerators(o.text)}</span> : <del key={i}>{breakAtEnumerators(o.text)}</del>,
+              )}
+            </div>
+          </div>
+          <div>
+            <h4>Later text</h4>
+            <div className="diff-text" tabIndex={0}>
+              {right.map((o, i) =>
+                o.op === 'eq' ? <span key={i}>{breakAtEnumerators(o.text)}</span> : <ins key={i}>{breakAtEnumerators(o.text)}</ins>,
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Money({ bill }: { bill: BillDetail }) {
+  const inf = useLoad((s) => api.influence(bill.id, s), [bill.id]);
+  const [allClients, setAllClients] = useState(false);
+  const [allMembers, setAllMembers] = useState(false);
+  if (inf.state === 'loading') return <Loading what="Searching Senate lobbying reports and FEC records…" />;
+  if (inf.state === 'error') return <Failure message={inf.message} />;
+  const r: InfluenceReport = inf.data;
+  const l = r.lobbying;
+  const clients = allClients ? l.clients : l.clients.slice(0, 10);
+  const rows = allMembers ? r.finance.rows : r.finance.rows.slice(0, 10);
+  return (
+    <div>
+      <MoneyFlow report={r} citation={bill.citation} />
+      <section className="panel" aria-labelledby="filings-title">
+        <h2 id="filings-title">Every lobbying report that names {bill.citation}</h2>
+        {!l.available ? (
+          <Failure message={l.note ?? 'The lobbying database did not answer.'} />
+        ) : l.clients.length === 0 ? (
+          <p className="law-text">
+            None of the lobbying reports filed in {l.years.join(' or ')} name {bill.citation} in their issue descriptions.
+          </p>
+        ) : (
+          <>
+            <p className="ledger-note">
+              {l.filingCount} reports filed in {l.years.join(' and ')} at lda.gov. Sums are income or expenses as filed: a
+              firm reports its income from a client and a client lobbying for itself reports its expenses, so the two can
+              overlap, and each figure covers every issue on its filing.
+            </p>
+            <div className="table-wrap">
+              <table className="ledger">
+                <thead>
+                  <tr>
+                    <th>Client</th>
+                    <th>Filed by</th>
+                    <th className="n">Reports</th>
+                    <th className="n">Sum as filed</th>
+                    <th>Filings</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {clients.map((c) => (
+                    <tr key={c.client}>
+                      <td>{c.client}</td>
+                      <td>{c.registrants.join('; ')}</td>
+                      <td className="n">{c.filings.length}</td>
+                      <td className="n">{money(c.total)}</td>
+                      <td>
+                        {c.filings.slice(0, 4).map((f, i) => (
+                          <span key={f.uuid}>
+                            {i > 0 && ', '}
+                            <a href={f.url} target="_blank" rel="noreferrer" aria-label={`${c.client} report by ${f.filer}, ${f.year} ${f.period}`}>
+                              {f.period.replace(/\s*\(.*\)$/, '').replace(' - Report', '').replace(/(\d)(st|nd|rd|th) Quarter/, 'Q$1')} {f.year}
+                              {c.registrants.length > 1 ? `, ${f.filer}` : ''}
+                            </a>
+                          </span>
+                        ))}
+                        {c.filings.length > 4 && <span className="sub">and {c.filings.length - 4} more</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {l.clients.length > 10 && (
+              <button className="chip show-all" type="button" onClick={() => setAllClients((v) => !v)}>
+                {allClients ? 'Show the top ten clients' : `Show all ${l.clients.length} clients`}
+              </button>
+            )}
+          </>
+        )}
+      </section>
+      <section className="panel" aria-labelledby="fec-title">
+        <h2 id="fec-title">Campaign money of the sponsor and cosponsors</h2>
+        <p className="ledger-note">
+          Totals for each member’s campaign committee over the {r.finance.cycle} election cycle, from all donors, from the
+          Federal Election Commission. They describe the members, and say nothing about this bill in particular.
+        </p>
+        <div className="table-wrap">
+          <table className="ledger">
+            <thead>
+              <tr>
+                <th>Member</th>
+                <th className="n">Total receipts</th>
+                <th className="n">Individuals</th>
+                <th className="n">PACs and committees</th>
+                <th className="n">Party</th>
+                <th>Record</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.member.bioguideId}>
+                  <td>
+                    {row.member.name}
+                    <span className="sub">
+                      {row.role} · <span className="nowrap">{memberLine(row.member).replace(/^.*\(/, '(')}</span>
+                      {row.cycle !== r.finance.cycle ? ` · figures from the ${row.cycle} cycle` : ''}
+                    </span>
+                  </td>
+                  <td className="n">{money(row.receipts)}</td>
+                  <td className="n">{money(row.individual)}</td>
+                  <td className="n">{money(row.pac)}</td>
+                  <td className="n">{money(row.party)}</td>
+                  <td>
+                    {row.url ? (
+                      <a href={row.url} target="_blank" rel="noreferrer" aria-label={`${row.member.name} on fec.gov`}>
+                        fec.gov
+                      </a>
+                    ) : (
+                      <span className="sub">No FEC candidate id on record</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {r.finance.rows.length > 10 && (
+          <button className="chip show-all" type="button" onClick={() => setAllMembers((v) => !v)}>
+            {allMembers ? 'Show the first ten members' : `Show all ${r.finance.rows.length} members`}
+          </button>
+        )}
+      </section>
+    </div>
+  );
 }

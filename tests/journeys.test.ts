@@ -55,7 +55,7 @@ describe('journey a: what changed in the Inflation Reduction Act', () => {
 
     const passages = pick(events, 'passages')!.passages;
     expect(passages.filter((p) => p.kind === 'version')).toHaveLength(6);
-    const senate = passages.find((p) => p.kind === 'change' && /Engrossed Amendment Senate/.test(p.label));
+    const senate = passages.find((p) => p.kind === 'change' && /as amended and passed by Senate/.test(p.label));
     expect(senate?.url).toBe('https://www.govinfo.gov/app/details/BILLS-117hr5376eas');
     expect(senate?.text).toMatch(/votes taken between these versions are in the action history/);
     const actions = passages.find((p) => p.kind === 'actions');

@@ -80,8 +80,7 @@ export function Thread({ initialTurns = [], start, billId, billCitation }: Threa
       ))}
       <div className="followup">
         <AskField
-          no={String(turns.length + 1).padStart(2, '0')}
-          label={turns.length === 0 ? (subject ? `Ask about ${subject}` : 'Your question') : 'Follow-up question'}
+          label={turns.length === 0 ? (subject ? `Ask about ${subject}` : 'Your question') : 'Ask a follow-up'}
           hint={subject ? `Questions stay about ${subject} unless you name another bill.` : undefined}
           placeholder={suggestion(subject, turns.map((t) => t.question))}
           busy={busy}

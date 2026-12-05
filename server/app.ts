@@ -17,7 +17,7 @@ import { AnswerCache, clientAddress, DailyBudget, edgeGuard, LIMITS, RateLimiter
 import { freshen } from './sources/congress.ts';
 import { fetchBill } from './sources/govinfo.ts';
 import { influenceReport } from './tools/influenceLookup.ts';
-import { sectionDiff, versionsReport } from './tools/policyDna.ts';
+import { compareVersions, sectionDiff, versionsReport } from './tools/policyDna.ts';
 
 export interface AppConfig {
   corpus: Corpus;
@@ -229,6 +229,17 @@ export function createApp(cfg: AppConfig) {
     '/api/bills/:id/versions',
     withBill(async (_req, res, bill) => {
       res.json(await versionsReport(bill));
+    }),
+  );
+  app.get(
+    '/api/bills/:id/compare',
+    withBill(async (req, res, bill) => {
+      const change = await compareVersions(bill, String(req.query.from ?? ''), String(req.query.to ?? ''));
+      if (!change) {
+        fail(res, 404, 'not_found', 'Pick two different published versions of this bill.');
+        return;
+      }
+      res.json(change);
     }),
   );
   app.get(

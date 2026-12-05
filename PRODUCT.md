@@ -33,6 +33,10 @@ Self-hosted assets only; no third-party requests from the browser. Works at 390 
 
 ## Brand Commitments
 (Brief) Name: PoliScope, written exactly so. One quiet credit line: "by Liqian (Eric) Yan · liqianyan.com".
+(Owner, 2026-12-06) The interface must be its own, rooted in Boston (where it was built, at HackHarvard) and in
+United States law, and must resemble neither liqianyan.com (warm paper, red rules, seal marks, Spectral/Archivo)
+nor the owner's other apps (Echo's bright card grid, Resonaite's dark forest). No screen or public endpoint names
+an AI model or vendor. The owner wants advanced interactive elements where they explain something.
 
 ## Evidence on Hand
 Real records only. No invented bills, amounts, organisations or scores anywhere in the interface.
