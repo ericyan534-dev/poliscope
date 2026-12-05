@@ -36,7 +36,9 @@ export function Schedule({ cited, passages, hot, onHot }: ScheduleProps) {
         <h3>Schedule A · Sources cited</h3>
         <span>
           {first.length > 0
-            ? `${first.length} cited; ${rest.length} more read.`
+            ? rest.length > 0
+              ? `${first.length} cited; ${rest.length} more read.`
+              : `${first.length} cited.`
             : `${passages.length} passages read so far.`}
         </span>
       </div>
