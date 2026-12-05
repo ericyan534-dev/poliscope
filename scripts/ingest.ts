@@ -3,7 +3,7 @@
 //
 //   npm run ingest -- [--congresses 117,118,119] [--bulk data/bulk] [--out data/corpus.sqlite] [--models data/models]
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import AdmZip from 'adm-zip';
 import Database from 'better-sqlite3';
 import { BILL_TYPES } from '../server/lib/bills.ts';
@@ -47,6 +47,8 @@ async function download(url: string, path: string): Promise<void> {
 
 async function main(): Promise<void> {
   mkdirSync(bulkDir, { recursive: true });
+  mkdirSync(dirname(out), { recursive: true });
+  mkdirSync(modelDir, { recursive: true });
   const tmp = `${out}.building`;
   rmSync(tmp, { force: true });
   const db = new Database(tmp);
