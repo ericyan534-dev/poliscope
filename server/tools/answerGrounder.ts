@@ -156,10 +156,7 @@ export function billPassages(e: BillEvidence, focus: Focus): PassageIndex {
           .slice(0, n)
           .map((s) => s.heading || s.num)
           .join('; ');
-      const between = c.between
-        .slice(0, 5)
-        .map((a) => `${a.date}: ${a.text}`)
-        .join(' | ');
+      const between = c.between.length > 0;
       const amends = c.amendmentsAdopted
         .slice(0, 4)
         .map((m) => `${m.label} by ${m.sponsor}: ${m.purpose}`)
@@ -177,7 +174,7 @@ export function billPassages(e: BillEvidence, focus: Focus): PassageIndex {
           kind: 'change',
           label: `Changes from ${c.fromLabel} to ${c.toLabel}, computed by PoliScope from the GovInfo texts`,
           url: to.url,
-          text: `From "${fromLabel}" (${c.sectionsFrom} sections) to "${c.toLabel}" (${c.sectionsTo} sections): ${c.counts.added} sections added, ${c.counts.removed} removed, ${c.counts.changed} changed, ${c.counts.unchanged} unchanged. Added include: ${pick('added', 6) || 'none'}. Removed include: ${pick('removed', 6) || 'none'}. Changed include: ${pick('changed', 6) || 'none'}.${between ? ` Recorded actions in between: ${between}.` : ''}${amends ? ` Amendments adopted in between: ${amends}.` : ''}`,
+          text: `From "${fromLabel}" (${c.sectionsFrom} sections) to "${c.toLabel}" (${c.sectionsTo} sections): ${c.counts.added} sections added, ${c.counts.removed} removed, ${c.counts.changed} changed, ${c.counts.unchanged} unchanged. Added include: ${pick('added', 6) || 'none'}. Removed include: ${pick('removed', 6) || 'none'}. Changed include: ${pick('changed', 6) || 'none'}.${between ? ' The votes taken between these versions are in the action history passage.' : ''}${amends ? ` Amendments adopted in between: ${amends}.` : ''}`,
         }),
       );
     }
