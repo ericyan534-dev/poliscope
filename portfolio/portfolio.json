@@ -3,10 +3,36 @@
   "pitch": "Ask about any federal bill and every answer cites the government record.",
   "url": "https://poliscope.liqianyan.com",
   "source": "https://github.com/ericyan534-dev/poliscope",
-  "stack": ["TypeScript and React", "SQLite FTS5 with embeddings", "GovInfo bulk data"],
+  "stack": [
+    "TypeScript and React",
+    "SQLite FTS5 with embeddings",
+    "GovInfo bulk data"
+  ],
   "version": "1.0.0",
   "status_url": "https://poliscope.liqianyan.com/api/status",
   "accent": "#003da5",
   "before_you_open": "Questions go to a server in the US; nothing you type is stored.",
-  "provenance": "Begun at HackHarvard in October 2025 and rebuilt in December 2026 with a GovInfo bill index, version comparison and server-checked citations."
+  "provenance": "Begun at HackHarvard in October 2025 and rebuilt in December 2026 with a GovInfo bill index, version comparison and server-checked citations.",
+  "shots": [
+    {
+      "file": "shot-1.png",
+      "label": "Home",
+      "alt": "The home page, with the question box beside the headline and the Inflation Reduction Act's real route through Congress drawn as a transit line below."
+    },
+    {
+      "file": "shot-2.png",
+      "label": "Answer",
+      "alt": "An answer to what changed in the Inflation Reduction Act between the House and the Senate, with numbered citations to GovInfo and Congress.gov listed beside it."
+    },
+    {
+      "file": "shot-3.png",
+      "label": "What changed",
+      "alt": "The version reader comparing the House-passed and Senate-passed texts of H.R. 5376, with counts of sections added, removed and rewritten and the votes taken in between."
+    },
+    {
+      "file": "shot-4.png",
+      "label": "Lobbying and money",
+      "alt": "A flow diagram of the clients whose lobbying reports name H.R. 7521, led by ByteDance and Oracle, with each report linked to lda.gov."
+    }
+  ]
 }

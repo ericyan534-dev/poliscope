@@ -94,7 +94,7 @@ Node 22 or later.
 git clone https://github.com/ericyan534-dev/poliscope.git
 cd poliscope
 npm ci
-npm run ingest -- --congresses 119   # the current Congress, a few minutes; leave out the flag for all three
+npm run ingest -- --congresses 119   # the current Congress, about six minutes; leave out the flag for all three
 npm run dev:server                   # http://localhost:4510
 npm run dev:web                      # in a second terminal: http://localhost:4511
 ```
