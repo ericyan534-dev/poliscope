@@ -1,0 +1,267 @@
+// The read-only bill index: SQLite with FTS5 for BM25, plus 8-bit embeddings held in memory.
+import Database from 'better-sqlite3';
+import type { BillStatus, BillSummary, BillType, Member } from '../../shared/types.ts';
+import { billPageUrl } from '../lib/bills.ts';
+
+export const SCHEMA = `
+CREATE TABLE IF NOT EXISTS bills (
+  rowid INTEGER PRIMARY KEY,
+  id TEXT NOT NULL UNIQUE,
+  congress INTEGER NOT NULL,
+  type TEXT NOT NULL,
+  number INTEGER NOT NULL,
+  citation TEXT NOT NULL,
+  title TEXT NOT NULL,
+  official_title TEXT NOT NULL,
+  short_titles TEXT NOT NULL,
+  policy_area TEXT NOT NULL,
+  subjects TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  sponsor TEXT,
+  cosponsor_count INTEGER NOT NULL,
+  introduced TEXT NOT NULL,
+  latest_action_date TEXT,
+  latest_action_text TEXT,
+  status TEXT NOT NULL,
+  status_rank INTEGER NOT NULL,
+  law TEXT
+);
+CREATE INDEX IF NOT EXISTS bills_by_number ON bills(type, number);
+CREATE VIRTUAL TABLE IF NOT EXISTS bills_fts USING fts5(
+  title, short_titles, official_title, subjects, summary,
+  content='bills', content_rowid='rowid', tokenize='porter unicode61'
+);
+CREATE TABLE IF NOT EXISTS names (norm TEXT NOT NULL, bill INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS names_by_norm ON names(norm);
+CREATE TABLE IF NOT EXISTS vectors (rowid INTEGER PRIMARY KEY, v BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS members (bioguide TEXT PRIMARY KEY, name TEXT NOT NULL, fec_ids TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS fec_totals (
+  cand_id TEXT NOT NULL, cycle INTEGER NOT NULL, receipts REAL, indiv REAL, pac REAL, party REAL, self REAL,
+  coverage_end TEXT, PRIMARY KEY (cand_id, cycle)
+);
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+`;
+
+export const STATUS_RANK: Record<BillStatus, number> = {
+  Introduced: 1,
+  'Passed House': 3,
+  'Passed Senate': 3,
+  'Passed both chambers': 4,
+  Vetoed: 4,
+  'Became law': 5,
+};
+
+interface BillRow {
+  rowid: number;
+  id: string;
+  congress: number;
+  type: string;
+  number: number;
+  citation: string;
+  title: string;
+  official_title: string;
+  policy_area: string;
+  summary: string;
+  sponsor: string | null;
+  cosponsor_count: number;
+  introduced: string;
+  latest_action_date: string | null;
+  latest_action_text: string | null;
+  status: string;
+  law: string | null;
+  short_titles: string;
+  subjects: string;
+}
+
+export interface IndexedBill extends BillSummary {
+  rowid: number;
+  shortTitles: string[];
+  subjects: string;
+}
+
+function toBill(r: BillRow): IndexedBill {
+  const type = r.type as BillType;
+  return {
+    rowid: r.rowid,
+    id: r.id,
+    congress: r.congress,
+    type,
+    number: r.number,
+    citation: r.citation,
+    title: r.title,
+    officialTitle: r.official_title,
+    sponsor: r.sponsor ? (JSON.parse(r.sponsor) as Member) : null,
+    cosponsorCount: r.cosponsor_count,
+    policyArea: r.policy_area,
+    introduced: r.introduced,
+    latestAction: r.latest_action_date ? { date: r.latest_action_date, text: r.latest_action_text ?? '' } : null,
+    status: r.status as BillStatus,
+    law: r.law,
+    summary: r.summary,
+    url: billPageUrl(r.congress, type, r.number),
+    shortTitles: r.short_titles ? r.short_titles.split('\n') : [],
+    subjects: r.subjects,
+  };
+}
+
+export interface FecTotals {
+  candId: string;
+  cycle: number;
+  receipts: number | null;
+  indiv: number | null;
+  pac: number | null;
+  party: number | null;
+  self: number | null;
+  coverageEnd: string | null;
+}
+
+export class Corpus {
+  private vectors: Int8Array = new Int8Array(0);
+  private vectorRowids: Int32Array = new Int32Array(0);
+  private vectorCongress: Int16Array = new Int16Array(0);
+  dims = 0;
+
+  constructor(readonly db: Database.Database) {
+    this.loadVectors();
+  }
+
+  static open(path: string, readonly = true): Corpus {
+    const db = new Database(path, { readonly, fileMustExist: readonly });
+    if (!readonly) db.exec(SCHEMA);
+    return new Corpus(db);
+  }
+
+  loadVectors(): void {
+    const rows = this.db
+      .prepare('SELECT v.rowid AS rowid, v.v AS v, b.congress AS congress FROM vectors v JOIN bills b ON b.rowid = v.rowid')
+      .all() as { rowid: number; v: Buffer; congress: number }[];
+    if (rows.length === 0) return;
+    this.dims = rows[0]!.v.length;
+    this.vectors = new Int8Array(rows.length * this.dims);
+    this.vectorRowids = new Int32Array(rows.length);
+    this.vectorCongress = new Int16Array(rows.length);
+    rows.forEach((r, i) => {
+      this.vectors.set(new Int8Array(r.v.buffer, r.v.byteOffset, r.v.length), i * this.dims);
+      this.vectorRowids[i] = r.rowid;
+      this.vectorCongress[i] = r.congress;
+    });
+  }
+
+  meta(key: string): string | null {
+    const row = this.db.prepare('SELECT value FROM meta WHERE key = ?').get(key) as { value: string } | undefined;
+    return row?.value ?? null;
+  }
+
+  count(): number {
+    return (this.db.prepare('SELECT count(*) AS n FROM bills').get() as { n: number }).n;
+  }
+
+  congresses(): number[] {
+    return (this.db.prepare('SELECT DISTINCT congress FROM bills ORDER BY congress').all() as { congress: number }[]).map(
+      (r) => r.congress,
+    );
+  }
+
+  countsByCongress(): { congress: number; bills: number }[] {
+    return this.db
+      .prepare('SELECT congress, count(*) AS bills FROM bills GROUP BY congress ORDER BY congress')
+      .all() as { congress: number; bills: number }[];
+  }
+
+  byId(id: string): IndexedBill | null {
+    const r = this.db.prepare('SELECT * FROM bills WHERE id = ?').get(id) as BillRow | undefined;
+    return r ? toBill(r) : null;
+  }
+
+  byRowids(rowids: number[]): Map<number, IndexedBill> {
+    const out = new Map<number, IndexedBill>();
+    if (rowids.length === 0) return out;
+    const rows = this.db
+      .prepare(`SELECT * FROM bills WHERE rowid IN (${rowids.map(() => '?').join(',')})`)
+      .all(...rowids) as BillRow[];
+    for (const r of rows) out.set(r.rowid, toBill(r));
+    return out;
+  }
+
+  byNumber(type: BillType, number: number, congress?: number): IndexedBill[] {
+    const rows = (
+      congress
+        ? this.db.prepare('SELECT * FROM bills WHERE type = ? AND number = ? AND congress = ?').all(type, number, congress)
+        : this.db.prepare('SELECT * FROM bills WHERE type = ? AND number = ?').all(type, number)
+    ) as BillRow[];
+    return rows.map(toBill);
+  }
+
+  /** Bills whose short or display title, normalised, equals one of the given phrases. */
+  byNames(norms: string[]): { norm: string; bill: IndexedBill }[] {
+    if (norms.length === 0) return [];
+    const rows = this.db
+      .prepare(
+        `SELECT n.norm AS norm, b.* FROM names n JOIN bills b ON b.rowid = n.bill WHERE n.norm IN (${norms.map(() => '?').join(',')})`,
+      )
+      .all(...norms) as (BillRow & { norm: string })[];
+    return rows.map((r) => ({ norm: r.norm, bill: toBill(r) }));
+  }
+
+  /** BM25 over titles, subjects and summaries. Lower bm25() is better; returned scores are negated. */
+  bm25(match: string, opts: { congress?: number; limit?: number } = {}): { rowid: number; score: number }[] {
+    const { congress, limit = 60 } = opts;
+    const sql = `SELECT b.rowid AS rowid, -bm25(bills_fts, 8.0, 8.0, 3.0, 2.0, 1.0) AS score
+      FROM bills_fts JOIN bills b ON b.rowid = bills_fts.rowid
+      WHERE bills_fts MATCH ? ${congress ? 'AND b.congress = ?' : ''}
+      ORDER BY bm25(bills_fts, 8.0, 8.0, 3.0, 2.0, 1.0) LIMIT ?`;
+    const args: (string | number)[] = congress ? [match, congress, limit] : [match, limit];
+    return this.db.prepare(sql).all(...args) as { rowid: number; score: number }[];
+  }
+
+  /** Brute-force cosine similarity over all bill vectors; fast at this size. */
+  nearest(q: Float32Array, opts: { congress?: number; limit?: number } = {}): { rowid: number; score: number }[] {
+    const { congress, limit = 60 } = opts;
+    const n = this.vectorRowids.length;
+    if (n === 0 || q.length !== this.dims) return [];
+    const scored: { rowid: number; score: number }[] = [];
+    for (let i = 0; i < n; i += 1) {
+      if (congress && this.vectorCongress[i] !== congress) continue;
+      let dot = 0;
+      const base = i * this.dims;
+      for (let d = 0; d < this.dims; d += 1) dot += q[d]! * this.vectors[base + d]!;
+      scored.push({ rowid: this.vectorRowids[i]!, score: dot / 127 });
+    }
+    return scored.sort((a, b) => b.score - a.score).slice(0, limit);
+  }
+
+  member(bioguide: string): { name: string; fecIds: string[] } | null {
+    const r = this.db.prepare('SELECT name, fec_ids FROM members WHERE bioguide = ?').get(bioguide) as
+      | { name: string; fec_ids: string }
+      | undefined;
+    return r ? { name: r.name, fecIds: JSON.parse(r.fec_ids) as string[] } : null;
+  }
+
+  fecTotals(candIds: string[], cycle: number): FecTotals[] {
+    if (candIds.length === 0) return [];
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM fec_totals WHERE cycle = ? AND cand_id IN (${candIds.map(() => '?').join(',')})`,
+      )
+      .all(cycle, ...candIds) as {
+      cand_id: string;
+      cycle: number;
+      receipts: number | null;
+      indiv: number | null;
+      pac: number | null;
+      party: number | null;
+      self: number | null;
+      coverage_end: string | null;
+    }[];
+    return rows.map((r) => ({
+      candId: r.cand_id,
+      cycle: r.cycle,
+      receipts: r.receipts,
+      indiv: r.indiv,
+      pac: r.pac,
+      party: r.party,
+      self: r.self,
+      coverageEnd: r.coverage_end,
+    }));
+  }
+}

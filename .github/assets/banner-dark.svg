@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="200" viewBox="0 0 1200 200" role="img" aria-labelledby="t">
+<title id="t">PoliScope: A source-grounded legislative intelligence platform for US federal legislation.</title>
+<style>.nm{opacity:0;animation:in .9s .05s cubic-bezier(.2,.7,.2,1) forwards}.sb{opacity:0;animation:in .9s .25s cubic-bezier(.2,.7,.2,1) forwards}
+.bar{transform-box:fill-box;transform-origin:top;transform:scaleY(0);animation:grow .8s .0s cubic-bezier(.2,.7,.2,1) forwards}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes grow{to{transform:scaleY(1)}}
+.s{animation:sc 4.5s ease-in-out infinite}@keyframes sc{0%,100%{transform:translateY(0)}50%{transform:translateY(100px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.nm,.sb{opacity:1}.bar{transform:none}}</style>
+<rect width="1200" height="200" rx="20" fill="#17181A"/>
+<rect x=".5" y=".5" width="1199" height="199" rx="19.5" fill="none" stroke="#F1EFE8" stroke-opacity="0.16"/>
+<rect class="bar" x="40" y="44" width="6" height="112" rx="3" fill="#7C9BE0"/>
+<text class="nm" x="72" y="104" font-family="Georgia, 'Times New Roman', 'Songti SC', serif" font-weight="700" font-size="60" fill="#F1EFE8">PoliScope</text>
+<text class="sb" x="72" y="148" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" fill="#A5A39A">A source-grounded legislative intelligence platform for US federal legislation.</text>
+<rect x="920" y="30" width="180" height="140" rx="10" fill="none" stroke="#F1EFE8" stroke-opacity=".35" stroke-width="2"/><rect x="935" y="45" width="104" height="8" rx="4" fill="#F1EFE8" fill-opacity=".22"/><rect x="935" y="67" width="150" height="8" rx="4" fill="#F1EFE8" fill-opacity=".22"/><rect x="935" y="89" width="150" height="8" rx="4" fill="#F1EFE8" fill-opacity=".22"/><rect x="935" y="111" width="104" height="8" rx="4" fill="#F1EFE8" fill-opacity=".22"/><rect x="935" y="133" width="150" height="8" rx="4" fill="#F1EFE8" fill-opacity=".22"/><rect x="935" y="155" width="150" height="8" rx="4" fill="#F1EFE8" fill-opacity=".22"/><rect class="s" x="926" y="36" width="168" height="26" rx="6" fill="#7C9BE0" fill-opacity=".28" stroke="#7C9BE0" stroke-width="1.5"/>
+</svg>

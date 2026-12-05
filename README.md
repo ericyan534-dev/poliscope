@@ -1,151 +1,143 @@
 # PoliScope
 
-**A source-grounded legislative intelligence platform for US federal legislation.**
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
+  <img src=".github/assets/banner-light.svg" alt="PoliScope: A source-grounded legislative intelligence platform for US federal legislation." width="1200" height="200">
+</picture>
+</p>
 
-PoliScope is a full-stack transparency explorer powered by a LangGraph-based
-Retrieval-Augmented Generation (RAG) orchestrator. The frontend (Vite + React + shadcn/ui)
-streams orchestrated answers, ranked bill cards, and influence overlays. The backend
-(Express + LangGraph) executes a multi-tool workflow that calls the Congress.gov, GovInfo,
-Senate LDA, and OpenFEC APIs to ground every response in primary-source data.
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2F4A8A?style=flat-square&labelColor=17181A" alt="License" height="20"></a>
+  <a href="https://github.com/ericyan534-dev/poliscope/commits/main"><img src="https://img.shields.io/github/last-commit/ericyan534-dev/poliscope?style=flat-square&labelColor=17181A&color=2F4A8A" alt="Last commit" height="20"></a>
+  <img src="https://img.shields.io/github/languages/top/ericyan534-dev/poliscope?style=flat-square&labelColor=17181A&color=2F4A8A" alt="Top language" height="20">
+  <a href="https://github.com/ericyan534-dev/poliscope/stargazers"><img src="https://img.shields.io/github/stars/ericyan534-dev/poliscope?style=flat-square&labelColor=17181A&color=2F4A8A" alt="Stars" height="20"></a>
+</p>
 
-Every answer traces back to a primary government source. The orchestrator is explicitly
-constrained to *descriptive* output: a guardrail node blocks advisory or persuasive
-language, so the system reports what legislation says and who influenced it, rather than
-arguing a position.
+PoliScope answers plain-language questions about United States federal bills from the public record. It finds
+the bill, reads how its text changed between versions, who lobbied on it and who funds its sponsors, and writes
+an answer in which every sentence cites a government document: GovInfo, Congress.gov, the Senate's lobbying
+disclosures at lda.gov, or the Federal Election Commission.
 
-> **Origin:** Built as a hackathon project at **HackHarvard 2025** (October 2025).
+Live at **https://poliscope.liqianyan.com**. It covers every bill and resolution of the 117th, 118th and 119th
+Congresses (2021 to today), about 57,000 in all.
 
+## What you can ask
 
-## Status Today
+- **How a bill changed.** "What changed in the Inflation Reduction Act between the House and the Senate?"
+  PoliScope finds H.R. 5376, compares its six published versions section by section, ties each step to the votes
+  and amendments recorded in between, and opens any section as a word-level diff.
+- **Who is behind it.** "Who lobbied on this bill, and who funds its sponsors?" Lobbying reports that name the
+  bill, grouped by client with a link to each filing, and the campaign receipts of its sponsor and cosponsors,
+  each linked to fec.gov.
+- **What exists on a topic.** "What bills in this Congress deal with insulin prices?" Then follow up about one
+  of them: "Has it passed either chamber?"
 
-Implemented and functional (given API keys):
+PoliScope describes and leaves judgement to the reader. "Should I support it?" is declined before any model is called, and the
+reply offers what the bill does and who backs it.
 
-- **Bill search and retrieval** over Congress.gov, with pagination and calibrated
-  confidence scoring.
-- **"Policy DNA" version tracking** — downloads GovInfo XML/HTML across bill versions and
-  computes textual deltas via `diff-match-patch`.
-- **Influence lookup** — Senate LDA lobbying disclosures and OpenFEC campaign-finance
-  totals, mapped to bill sponsors.
-- **Grounded answer composition** through Vertex AI Gemini, with inline citations.
-- **Guardrail enforcement** combining regex detection with model-based validation.
-- **Graceful degradation** — missing credentials produce deterministic summaries and
-  explanatory notes in the UI rather than failures.
-
-
-
-## Architecture
+## How it works
 
 ```
-Web Client (Vite/React)
-    ↓ HTTPS
-API Gateway / Express (server/index.ts)
-    ↓ LangGraph StateGraph (server/orchestrator.ts)
-        ├─ policy-search      → Congress.gov bill search + summaries
-        ├─ policy-dna         → GovInfo text downloads + diff-match-patch
-        ├─ influence-lookup   → Senate LDA + OpenFEC lookups
-        ├─ answer-grounder    → Gemini-backed response composer
-        └─ guardrail          → Moderation + style enforcement
+question
+   │
+   ▼
+ route ──► resolve ──┬──► record     (GovInfo bill status, Congress.gov latest action)
+   │                 ├──► versions   (every text version from GovInfo, aligned and diffed)
+   │                 └──► influence  (lda.gov filings, OpenFEC and FEC bulk totals)
+   │                          │  run in parallel
+   └──► search ───────────────┤  (hybrid: SQLite FTS5 BM25 + sentence embeddings, fused by rank)
+                              ▼
+                         retrieve ──► compose (Gemini, streamed) ──► verify
 ```
 
-* **LangGraph StateGraph**: normalizes the query, performs hybrid policy search, builds a version timeline (“DNA”), aggregates lobbying & finance data, and grounds the final answer with citations before running style guardrails.
-* **Express service**: exposes `/api/chat` for conversational answers and `/api/policy/:billId` for direct transparency views. A health probe lives at `/health` for Cloud Run readiness.
-* **React experience**: `src/pages/Chat.tsx` consumes the orchestrator, renders citations inline, and surfaces orchestrator logs. `src/pages/TransparencyGraph.tsx` hydrates the timeline, blame view, influence overlay, and action history from live API responses.
+The graph is a [LangGraph](https://github.com/langchain-ai/langgraphjs) `StateGraph` in
+[`server/graph/graph.ts`](server/graph/graph.ts). The router sends a question about one bill to `resolve`, which
+fans out to only the branches the question needs; a question about a topic goes to `search`. Progress for each
+node streams to the page as server-sent events.
 
-## Getting Started
+**The bill index** is built from GovInfo's keyless bulk `BILLSTATUS` files by
+[`scripts/ingest.ts`](scripts/ingest.ts): titles, summaries, sponsors, status and latest action for every bill,
+in SQLite with an FTS5 table for BM25 ranking, plus a 384-dimension embedding of each bill from
+`bge-small-en-v1.5`, run locally through transformers.js. Search runs both rankings and fuses them by reciprocal
+rank, so a query finds bills that share its words and bills that share its meaning. Each result states why it
+matched. Bill citations in any common form (`H.R. 5376`, `hr5376`, `S. 1409`) and bill names (`the CHIPS and
+Science Act`) resolve directly.
 
-1. **Install dependencies**
-   ```bash
-   npm install
-   ```
+**Version comparison** ([`server/dna/`](server/dna/)) splits each version's XML into the bill's own sections (bill
+DTD and USLM both; provisions quoted into existing law stay with the section that quotes them), matches sections
+across versions by heading and then by number, and diffs changed sections word by word, ignoring typesetting
+differences between the two schemas.
 
-2. **Provide environment variables** (use `.env` locally, or Cloud Run secrets):
+**Grounded answers.** Retrieval turns the record into numbered passages, each with a public URL. The model must
+cite a passage on every sentence. As the answer streams, the server checks each sentence: citations to passages
+that do not exist are removed, and a sentence of substance without a valid citation is withheld. When too much
+is withheld, or a sentence recommends or judges, the answer is replaced by one composed directly from the record
+([`server/tools/recordAnswer.ts`](server/tools/recordAnswer.ts)), and the page says so. The same composer answers
+when no model key is configured.
 
-   | Variable | Required | Description |
-   | -------- | -------- | ----------- |
-   | `CONGRESS_API_KEY` | ✅ | API key for [Congress.gov](https://api.congress.gov/). Needed for policy search and bill metadata. |
-   | `CONGRESS_API_BASE_URL` | optional | Override the default `https://api.congress.gov/v3` endpoint if using a proxy. |
-   | `CONGRESS_PAGE_SIZE` | optional | Page size used when crawling Congress.gov search (defaults to 50). |
-   | `CONGRESS_MAX_RESULTS` | optional | Maximum number of Congress.gov hits to aggregate per query (defaults to 200). |
-   | `CONGRESS_MAX_PAGES` | optional | Upper bound on paginated requests for a single query (defaults to 6). |
-   | `FEC_API_KEY` | ✅ | Key for [OpenFEC](https://api.open.fec.gov/). Enables sponsor finance totals. |
-   | `FEC_API_BASE_URL` | optional | Override FEC base URL (defaults to `https://api.open.fec.gov/v1`). |
-   | `LDA_API_BASE_URL` | optional | Override Senate LDA base URL (defaults to `https://lda.senate.gov/api/v1`). |
-   | `GOOGLE_APPLICATION_CREDENTIALS` | ✅ | Path to the service-account JSON that can access Vertex AI. |
-   | `VERTEX_PROJECT_ID` | ✅ | Google Cloud project hosting Vertex AI resources. |
-   | `VERTEX_LOCATION` | optional | Vertex AI region (defaults to `us-central1`). |
-   | `VERTEX_GEMINI_MODEL` | optional | Gemini model name for answer/guardrail calls (defaults to `gemini-1.5-flash`). |
-   | `PORT` | optional | Port for the orchestrator service (`8787` by default). |
+## Run it
 
-   > GovInfo text downloads do not require an additional key for enrolled USLM XML.
+Node 22 or later.
 
-3. **Check your credentials**
-   * Create a `.env` file with the variables above and ensure your Google service-account JSON path is accessible.
-   * Run `npm run dev:orchestrator` once—the server will log which required keys are missing before it boots so you can correct them.
+```sh
+npm ci
+npm run ingest          # about 15 minutes: downloads GovInfo bulk data and builds data/corpus.sqlite
+npm run dev:server      # API on http://localhost:4510
+npm run dev:web         # the site on http://localhost:4511
+```
 
-4. **Run the orchestrator service**
-   ```bash
-   npm run dev:orchestrator
-   ```
+Every key is optional; copy `.env.example` to `.env` to set them.
 
-5. **Start the client** (in a new terminal)
-   ```bash
-   npm run dev
-   ```
+| Variable | Used for | Where to get it |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | Written answers (`gemini-3.5-flash-lite` by default) | [Google AI Studio](https://aistudio.google.com/apikey) |
+| `CONGRESS_API_KEY` | Latest actions on current bills | [api.data.gov](https://api.data.gov/signup/) |
+| `FEC_API_KEY` | Live campaign totals for sponsors | [api.data.gov](https://api.data.gov/signup/) (the same key works) |
+| `LDA_API_KEY` | A higher rate on lda.gov | [lda.gov API](https://lda.gov/api/v1/) |
 
-6. Navigate to `http://localhost:5173` and chat. The client targets `http://localhost:8787` unless `VITE_API_BASE_URL` is set.
+Without the api.data.gov keys PoliScope uses the shared `DEMO_KEY` and falls back to the FEC's bulk candidate
+summaries already in the index. Lobbying data comes from lda.gov, which answers requests from the United States.
 
-### Local validation checklist
+`npm run precompute` records the three featured journeys into `web/public/featured/`, so the home page opens them
+with no API call.
 
-Follow this quick smoke test after the services start:
+## Tests
 
-1. Verify the orchestrator health endpoint:
-   ```bash
-   curl http://localhost:8787/health
-   ```
-2. Issue a sample chat request (replace the message with your query):
-   ```bash
-   curl -X POST http://localhost:8787/api/chat \
-     -H 'Content-Type: application/json' \
-     -d '{"message":"What is H.R. 5376?"}'
-   ```
-3. Open the web client at `http://localhost:5173` and send the same prompt. You should see bill cards, an answer with citations, and the environment log panel at the bottom of the chat.
+```sh
+npm run lint && npm run typecheck && npm test
+```
 
-### Cloud Run deployment pointers
+Unit tests cover the BILLSTATUS and bill-text parsers, section alignment and diffs, citation parsing and bill
+resolution, hybrid ranking, citation validation, the advice guardrail, the lobbying and finance helpers and the
+Gemini stream parser. End-to-end tests run each featured journey through the graph against upstream responses
+recorded in `tests/fixtures/http/`. The HTTP tests check the public-demo limits: per-address rate limits, the
+daily model budget, the edge secret, the kill switch and input caps.
 
-* Build two services: one Cloud Run instance for the orchestrator (`npm run dev:orchestrator` build) and one for the static client (`npm run build` → deploy via Cloud Run or Cloud Storage + CDN).
-* Configure required secrets via `CONGRESS_API_KEY`, `FEC_API_KEY`, etc. Cloud Run automatically injects `PORT`.
-* Attach API Gateway or Cloud Endpoints in front of the Express service if you need unified auth.
+## Deployment
 
-## Implementation Highlights
+The API runs on Fly.io ([`fly.toml`](fly.toml), [`Dockerfile`](Dockerfile)). Run `npm run ingest` before
+`fly deploy`: the index and the embedding model travel in the build context and ship inside the image. The site is a Cloudflare Worker with static assets ([`edge/`](edge/)) that
+serves the built front end and forwards `/api/*` to Fly with a shared secret. `GET /api/status` reports the
+index, the model and today's remaining budget.
 
-* **LangGraph workflow** (`server/orchestrator.ts`): uses `Annotation.Root` to define shared state (`policies`, `dna`, `influence`, `answer`, `guardrailResult`, `logs`). Nodes run sequentially with clear log breadcrumbs.
-* **Tooling**:
-  * `policy-search` (`server/tools/policySearch.ts`) normalizes bill identifiers, paginates through Congress.gov (up to 200 hits by default), and returns top sections/snippets with calibrated confidence scores.
-  * `policy-dna` (`server/tools/policyDna.ts`) fetches version metadata, downloads GovInfo XML/HTML, calculates change deltas via `diff-match-patch`, and synthesizes clause attributions from amendments, section-by-section notes, or timeline changes when explicit data is missing.
-  * `influence-lookup` (`server/tools/influenceLookup.ts`) fans out across multiple Senate LDA search terms, maps sponsors to FEC committees for finance totals, and surfaces the search terms/notes used for transparency.
-  * `answer-grounder` (`server/tools/answerGrounder.ts`) composes strictly descriptive responses with citation tuples through Vertex AI Gemini, with deterministic fallbacks when credentials are unavailable.
-  * `guardrail` (`server/tools/guardrail.ts`) combines regex detection with Gemini-powered validations to block advisory language or unsafe content.
-* **React integration**:
-  * `Chat.tsx` uses React Query to mutate conversations, streams results, shows citations with inline hyperlinks, and surfaces guardrail warnings + orchestrator logs.
-  * `TransparencyGraph.tsx` lazily fetches DNA/influence data, wires `VersionTimeline`, `BlameView`, `InfluenceOverlay`, `HistoryPanel`, and the in-context `PolicyChatPanel` so users can interrogate the focused bill without leaving the transparency view.
+## Data sources
 
-## Extending the RAG System
-To reach production parity with the GCP-first reference architecture, add the following:
+- [GovInfo](https://www.govinfo.gov/) bulk data: bill status and bill text, from the Government Publishing Office
+- [Congress.gov API](https://api.congress.gov/), from the Library of Congress
+- [Lobbying Disclosure Act filings](https://lda.gov/), from the Secretary of the Senate and the Clerk of the House
+- [OpenFEC](https://api.open.fec.gov/developers/) and [FEC bulk data](https://www.fec.gov/data/browse-data/?tab=bulk-data)
+- [congress-legislators](https://github.com/unitedstates/congress-legislators), to match members to FEC candidate ids
 
-* **Vector + BM25 store**: provision Cloud SQL (Postgres) with `pgvector` + `tsvector` indexes. Replace the direct Congress.gov search with ingestion jobs that hydrate these tables, then update `policy-search` to query your hybrid index (optionally re-rank with Vertex AI). Export connection strings via `DATABASE_URL`.
-* **Embeddings & reranking**: integrate Vertex AI (`text-embedding-005` and Gemini Flash) by injecting `GOOGLE_APPLICATION_CREDENTIALS`, `VERTEX_PROJECT_ID`, `VERTEX_LOCATION`. Replace heuristic scoring with true hybrid retrieval + Vertex rerank.
-* **Observability**: forward orchestrator logs to Cloud Logging (use `@google-cloud/logging`) and add Cloud Trace spans around each tool call.
-* **Firestore session store**: persist chat history/filters so `/api/chat` can resume multi-turn context.
-* **Neo4j Aura graph**: extend `policy-dna` to upsert nodes/edges and expose a `/api/graph` endpoint to power richer network views.
+PoliScope began at HackHarvard in October 2025.
 
-## Testing
+## Licence
 
-* `npm run lint` – static analysis of the frontend code.
-* `npm run build` – verifies the client builds successfully.
-* API smoke tests – `curl http://localhost:8787/health` and `curl -X POST http://localhost:8787/api/chat -d '{"message":"ACA"}'` (with keys configured).
+MIT. See [LICENSE](LICENSE).
 
-## Notes
-
-* The orchestrator intentionally degrades gracefully: missing keys or empty lookups surface explanatory notes in the UI. If Vertex credentials are absent the answer-grounder reverts to deterministic summaries and the guardrail relies on regex heuristics.
-* All APIs are invoked with strict JSON contracts so the system can scale to Cloud Run Jobs or Workflows for scheduled ingestion.
-* Guardrails enforce descriptive, non-advisory tone; extend the regex patterns or integrate a hosted moderation endpoint as needed.
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/divider-dark.svg">
+  <img src=".github/assets/divider-light.svg" alt="Decorative wave divider" width="1200" height="40">
+</picture>
+</p>

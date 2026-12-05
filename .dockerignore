@@ -1,0 +1,14 @@
+**/node_modules
+dist
+data/bulk
+data/cache
+data/*.building
+edge
+.env
+.env.*
+.git
+.wrangler
+**/.wrangler
+tests/fixtures/http
+portfolio
+*.log
