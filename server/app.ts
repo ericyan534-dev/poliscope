@@ -268,7 +268,7 @@ export function createApp(cfg: AppConfig) {
 
   if (cfg.webDir && existsSync(join(cfg.webDir, 'index.html'))) {
     app.use(express.static(cfg.webDir, { index: 'index.html', maxAge: '1h' }));
-    app.get(/^\/(?!api\/).*/, (_req, res) => res.sendFile(join(cfg.webDir!, 'index.html')));
+    app.get(/^\/(?!api\/).*/, (_req, res) => res.sendFile('index.html', { root: cfg.webDir! }));
   }
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

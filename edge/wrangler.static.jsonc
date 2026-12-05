@@ -1,0 +1,13 @@
+// Static variant: assets only, no Worker code, no request quota used.
+// Deploy: `npx wrangler deploy -c wrangler.static.jsonc`.
+{
+  "name": "edge-test", // CHANGE
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "edge-test.liqianyan.com", "custom_domain": true }], // CHANGE
+  "assets": {
+    "directory": "./public", // CHANGE; it must contain _headers
+    "not_found_handling": "single-page-application"
+  }
+}

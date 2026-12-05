@@ -86,7 +86,8 @@ export function edgeGuard(secret: string | undefined) {
 /** The visitor's address: forwarded by the edge when the request came through it, else the socket. */
 export function clientAddress(req: Request, trustedEdge: boolean): string {
   if (trustedEdge) {
-    const forwarded = req.headers['cf-connecting-ip'] ?? req.headers['x-client-ip'];
+    // The Worker sets x-client-ip itself and overwrites any value a visitor sends.
+    const forwarded = req.headers['x-client-ip'] ?? req.headers['cf-connecting-ip'];
     if (typeof forwarded === 'string' && forwarded) return forwarded;
   }
   const fly = req.headers['fly-client-ip'];

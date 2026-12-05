@@ -29,6 +29,7 @@ const CITATION_RE = new RegExp(
 );
 
 function typeOf(token: string): BillType | null {
+  if (/^s\.?$/i.test(token.trim())) return 's';
   for (const [type, pattern] of TYPE_PATTERNS) {
     if (new RegExp(`^(?:${pattern})$`, 'i').test(token.trim())) return type;
   }
