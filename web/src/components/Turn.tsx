@@ -11,6 +11,10 @@ interface TurnProps {
   index: number;
   onAsk: (question: string, billId?: string) => void;
   busy: boolean;
+  /** Questions already asked in this thread, so offers skip them. */
+  asked: string[];
+  /** True for the first replayed turn only. */
+  firstRecorded: boolean;
 }
 
 const ERROR_TITLES: Record<string, string> = {
@@ -22,7 +26,7 @@ const ERROR_TITLES: Record<string, string> = {
   internal: 'Something went wrong',
 };
 
-export function Turn({ turn, index, onAsk, busy }: TurnProps) {
+export function Turn({ turn, index, onAsk, busy, asked, firstRecorded }: TurnProps) {
   const [hot, setHot] = useState<number | null>(null);
   const byN = useMemo(() => new Map(turn.passages.map((p) => [p.n, p])), [turn.passages]);
   const text = shownText(turn);
@@ -37,7 +41,7 @@ export function Turn({ turn, index, onAsk, busy }: TurnProps) {
         <p className="label">
           <span className="no">{String(index + 1).padStart(2, '0')}</span>
           <span>Question</span>
-          {turn.recorded && <span className="hint">Recorded example; follow-ups run live</span>}
+          {firstRecorded && <span className="hint">This example was recorded earlier; your own questions run live.</span>}
         </p>
         <h2 className="asked" id={`q${index}`}>
           {turn.question}
@@ -50,7 +54,7 @@ export function Turn({ turn, index, onAsk, busy }: TurnProps) {
             <span className="cit">{billLine(turn.bill)}</span>
             <span className="title">{turn.bill.title}</span>
             <span className="meta">
-              {memberLine(turn.bill.sponsor)} · {turn.bill.status}
+              <span className="nowrap">{memberLine(turn.bill.sponsor)}</span> · {turn.bill.status}
               {turn.bill.latestAction ? ` · latest action ${longDate(turn.bill.latestAction.date)}` : ''}
             </span>
             <Link className="go" to={`/bill/${turn.bill.id}`}>
@@ -62,20 +66,19 @@ export function Turn({ turn, index, onAsk, busy }: TurnProps) {
         {turn.bills.length > 0 && (
           <div className="hits">
             <p className="label">
-              <span className="no">A</span>
-              <span>Bills found, closest first</span>
+              <span className="no">1</span>
+              <span>Bills found, the closest match first. Open one to ask about it.</span>
             </p>
             <ul className="schedule">
-              {turn.bills.map((b, i) => (
+              {turn.bills.map((b) => (
                 <li key={b.id}>
                   <Link className="row-link" to={`/bill/${b.id}`}>
-                    <span className="row-no">{i + 1}</span>
                     <span className="row-main">
                       <span className="row-title">
                         <span className="typed">{b.citation}</span> {b.title}
                       </span>
                       <span className="row-sub">
-                        {memberLine(b.sponsor)} · {b.status} · {b.congress}th Congress
+                        <span className="nowrap">{memberLine(b.sponsor)}</span> · {b.status} · {b.congress}th Congress
                       </span>
                       <span className="why">{b.why}</span>
                     </span>
@@ -102,7 +105,7 @@ export function Turn({ turn, index, onAsk, busy }: TurnProps) {
         {text ? (
           <>
             <p className="label">
-              <span className="no">B</span>
+              <span className="no">2</span>
               <span>Answer</span>
               <span className="hint">
                 {turn.answer?.mode === 'model'
@@ -111,7 +114,7 @@ export function Turn({ turn, index, onAsk, busy }: TurnProps) {
                     ? 'Assembled directly from the record'
                     : turn.answer?.mode === 'declined'
                       ? 'A request for advice, answered with the record instead'
-                      : 'Arriving'}
+                      : 'Arriving as each sentence is checked'}
               </span>
             </p>
             <Answer text={text} passages={byN} hot={hot} onHot={setHot} streaming={running} />
@@ -129,7 +132,7 @@ export function Turn({ turn, index, onAsk, busy }: TurnProps) {
 
         {turn.offer.length > 0 && (
           <div className="offer">
-            {turn.offer.map((o) => (
+            {turn.offer.filter((o) => !asked.some((q) => q.toLowerCase() === o.toLowerCase())).map((o) => (
               <button key={o} className="btn-quiet" type="button" disabled={busy} onClick={() => onAsk(o, turn.done?.billId)}>
                 {o}
               </button>

@@ -321,12 +321,12 @@ export function buildGraph(deps: GraphDeps) {
 
   const verify = async (s: S, config: LangGraphRunnableConfig): Promise<Partial<S>> => {
     step(config, 'verify', 'start');
-    const byN = new Map(s.passages.map((p) => [p.n, p]));
     const answer = s.answer ?? { text: '', mode: 'record' as const };
-    // Last line of defence: any marker without a passage is removed before the answer leaves the server.
-    const text = answer.text.replace(/\[(\d+)\]/g, (m, n: string) => (byN.has(Number(n)) ? m : ''));
-    const used = Array.from(new Set(Array.from(text.matchAll(/\[(\d+)\]/g), (m) => Number(m[1])))).sort((a, b) => a - b);
-    const citations: Citation[] = used.map((n) => ({ n, label: byN.get(n)!.label, url: byN.get(n)!.url }));
+    const { text, passages } = renumber(answer.text, s.passages);
+    if (passages.length > 0) emit(config, { type: 'passages', passages });
+    const citations: Citation[] = passages
+      .filter((p) => text.includes(`[${p.n}]`))
+      .map((p) => ({ n: p.n, label: p.label, url: p.url }));
     const note = [answer.note, ...(s.problems ?? [])].filter(Boolean).join(' ');
     emit(config, { type: 'answer', text, citations, mode: answer.mode, ...(note ? { note } : {}) });
     step(config, 'verify', 'done', `${citations.length} sources`);
@@ -376,6 +376,27 @@ function hasBillHint(s: S): boolean {
 }
 
 export type PoliGraph = ReturnType<typeof buildGraph>;
+
+/**
+ * Renumbers sources in order of first citation (1, 2, 3 ...), puts the uncited ones after them, and rewrites the
+ * marks to match. Any mark without a passage is dropped: the last line of defence before the answer leaves.
+ */
+export function renumber(text: string, passages: Passage[]): { text: string; passages: Passage[] } {
+  const byN = new Map(passages.map((p) => [p.n, p]));
+  const order: number[] = [];
+  for (const m of text.matchAll(/\[(\d+)\]/g)) {
+    const n = Number(m[1]);
+    if (byN.has(n) && !order.includes(n)) order.push(n);
+  }
+  const rest = passages.map((p) => p.n).filter((n) => !order.includes(n));
+  const map = new Map([...order, ...rest].map((old, i) => [old, i + 1]));
+  return {
+    text: text
+      .replace(/\[(\d+)\]/g, (_m, n: string) => (map.has(Number(n)) ? `[${map.get(Number(n))}]` : ''))
+      .replace(/[ \t]+([.,;])/g, '$1'),
+    passages: [...order, ...rest].map((old) => ({ ...byN.get(old)!, n: map.get(old)! })),
+  };
+}
 
 export async function* runGraph(
   graph: PoliGraph,

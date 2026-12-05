@@ -84,7 +84,7 @@ export function recordBillAnswer(e: BillEvidence, idx: PassageIndex, focus: Focu
       );
       const top = l.clients.slice(0, 3);
       out.push(
-        `The largest amounts reported on those filings came from ${top.map((x, i) => `${x.client} (${money(x.total)}) ${c(idx.ids.lobbying[i])}`).join(', ')}; each figure covers every issue on its filings.`,
+        `The largest sums as filed belong to ${top.map((x, i) => `${x.client} (${money(x.total)}) ${c(idx.ids.lobbying[i])}`).join(', ')}; each covers every issue on its filings, and a firm's income and its client's expenses can overlap.`,
       );
     }
     const rows = e.influence.finance.rows.filter((r) => r.receipts !== null);

@@ -203,7 +203,7 @@ export function billPassages(e: BillEvidence, focus: Focus): PassageIndex {
           kind: 'lobbying',
           label: `Lobbying report by ${c.registrants[0] ?? c.client} for ${c.client} (lda.gov)`,
           url: c.filings[0]!.url,
-          text: `${c.client} appears as the client on ${c.filings.length} lobbying report${c.filings.length === 1 ? '' : 's'} filed in ${years} whose issue descriptions name ${b.citation}, through ${c.registrants.join(', ')}. Total income or expenses reported on those filings: ${money(c.total)}. These amounts cover all issues on each filing, including issues other than this bill.`,
+          text: `${c.client} appears as the client on ${c.filings.length} lobbying report${c.filings.length === 1 ? '' : 's'} filed in ${years} whose issue descriptions name ${b.citation}, through ${c.registrants.join(', ')}. Income or expenses as filed on those reports add up to ${money(c.total)}; an outside firm's income and the client's own expenses can overlap, and each figure covers every issue on its filing.`,
         }),
       );
     }

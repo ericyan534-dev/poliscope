@@ -34,12 +34,16 @@ export function Schedule({ cited, passages, hot, onHot }: ScheduleProps) {
     <section aria-label="Sources">
       <div className="sched-title">
         <h3>Schedule A · Sources cited</h3>
-        <span>{first.length} of {passages.length} read</span>
+        <span>
+          {first.length > 0
+            ? `${first.length} cited; ${rest.length} more read.`
+            : `${passages.length} passages read so far.`}
+        </span>
       </div>
       <ul className="schedule">{first.length > 0 ? first.map(row) : passages.slice(0, 6).map(row)}</ul>
       {first.length > 0 && rest.length > 0 && (
         <details className="also">
-          <summary>Also read for this answer ({rest.length})</summary>
+          <summary>Schedule A, continued: {rest.length} sources read and left uncited</summary>
           <ul className="schedule">{rest.map(row)}</ul>
         </details>
       )}

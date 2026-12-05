@@ -136,7 +136,7 @@ export interface SectionDiff {
 export interface LobbyingClient {
   client: string;
   registrants: string[];
-  filings: { uuid: string; year: number; period: string; amount: number | null; url: string }[];
+  filings: { uuid: string; year: number; period: string; filer: string; amount: number | null; url: string }[];
   total: number;
 }
 

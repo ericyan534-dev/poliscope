@@ -93,7 +93,7 @@ export function BillPage() {
             <dt>Status</dt>
             <dd>
               {b.status}
-              {b.law ? `, Pub. L. ${b.law}` : ''}
+              {b.law ? <span className="nowrap">, Pub.&nbsp;L.&nbsp;{b.law}</span> : ''}
             </dd>
           </div>
           <div>
@@ -221,7 +221,7 @@ function Versions({ bill }: { bill: BillDetail }) {
               />
             )}
             <div className="version">
-              <time dateTime={v.date ?? undefined}>{v.date ?? 'Undated'}</time>
+              <time dateTime={v.date ?? undefined}>{v.date ?? 'No date on file'}</time>
               <span>
                 <span className="vlabel">{v.label}</span>
                 <span className="row-sub">
@@ -254,7 +254,10 @@ function ChangeRow({
   const total = c.counts.added + c.counts.removed + c.counts.changed;
   return (
     <div className="change">
-      <div className="counts" aria-label={`From ${c.fromLabel} to ${c.toLabel}`}>
+      <p className="change-title">
+        From {c.fromLabel} to {c.toLabel}
+      </p>
+      <div className="counts">
         <span className="add">+{c.counts.added} added</span>
         <span className="del">−{c.counts.removed} removed</span>
         <span className="chg">~{c.counts.changed} changed</span>
@@ -378,9 +381,10 @@ function DiffView({ billId, from, to, sectionKey }: { billId: string; from: stri
         </a>
       </div>
       <div className="diff-text" tabIndex={0}>
-        {diff.ops.map((o, i) =>
-          o.op === 'eq' ? <span key={i}>{o.text}</span> : o.op === 'ins' ? <ins key={i}>{o.text}</ins> : <del key={i}>{o.text}</del>,
-        )}
+        {diff.ops.map((o, i) => {
+          const text = breakAtEnumerators(o.text);
+          return o.op === 'eq' ? <span key={i}>{text}</span> : o.op === 'ins' ? <ins key={i}>{text}</ins> : <del key={i}>{text}</del>;
+        })}
       </div>
     </section>
   );
@@ -408,18 +412,20 @@ function Money({ bill }: { bill: BillDetail }) {
           None of the lobbying reports filed in {l.years.join(' or ')} name {bill.citation} in their issue descriptions.
         </p>
       ) : (
+        <>
+          <p className="ledger-note">
+            Sums are the income or expenses as filed. An outside firm reports its income from a client and a client
+            lobbying for itself reports its expenses, so the two can overlap; each figure covers every issue on its
+            filing, this bill among them.
+          </p>
         <div className="table-wrap">
           <table className="ledger">
-            <caption>
-              Amounts are the income or expenses reported on each filing, which cover every issue on that filing, this
-              bill among them.
-            </caption>
             <thead>
               <tr>
                 <th>Client</th>
                 <th>Filed by</th>
                 <th className="n">Reports</th>
-                <th className="n">Reported on those filings</th>
+                <th className="n">Sum as filed</th>
                 <th>Filings</th>
               </tr>
             </thead>
@@ -434,8 +440,9 @@ function Money({ bill }: { bill: BillDetail }) {
                     {c.filings.slice(0, 4).map((f, i) => (
                       <span key={f.uuid}>
                         {i > 0 && ', '}
-                        <a href={f.url} target="_blank" rel="noreferrer" aria-label={`${c.client} report, ${f.year} ${f.period}`}>
-                          {f.year} {f.period.replace(/\s*\(.*\)$/, '').replace(' - Report', '')}
+                        <a href={f.url} target="_blank" rel="noreferrer" aria-label={`${c.client} report by ${f.filer}, ${f.year} ${f.period}`}>
+                          {f.period.replace(/\s*\(.*\)$/, '').replace(' - Report', '').replace(/(\d)(st|nd|rd|th) Quarter/, 'Q$1')} {f.year}
+                          {c.registrants.length > 1 ? `, ${f.filer}` : ''}
                         </a>
                       </span>
                     ))}
@@ -446,6 +453,7 @@ function Money({ bill }: { bill: BillDetail }) {
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       <p className="label" style={{ marginTop: 36 }}>
@@ -497,4 +505,9 @@ function Money({ bill }: { bill: BillDetail }) {
       </div>
     </div>
   );
+}
+
+/** Starts a new line at each subsection marker, "(a)", "(1)", "(A)", "(ii)", so a long section reads like the bill. */
+function breakAtEnumerators(text: string): string {
+  return text.replace(/ (?=\((?:[a-z]{1,4}|[0-9]{1,3}|[A-Z]{1,3})\) )/g, '\n');
 }

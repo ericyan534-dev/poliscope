@@ -28,7 +28,8 @@ export function host(url: string): string {
 
 export function memberLine(m: BillSummary['sponsor']): string {
   if (!m) return 'No sponsor recorded';
-  return `${m.name} (${m.party}-${m.state}${m.district ? `-${m.district}` : ''})`;
+  // Non-breaking hyphens keep a party code such as R‑LA‑3 on one line.
+  return `${m.name} (${m.party}\u2011${m.state}${m.district ? `\u2011${m.district}` : ''})`;
 }
 
 export function billLine(b: BillSummary): string {

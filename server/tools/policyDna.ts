@@ -18,7 +18,15 @@ export function actionsBetween(actions: Action[], from: string | null, to: strin
       (a.vote !== null || SIGNIFICANT.test(a.text)) &&
       !PROCEDURAL.test(a.text),
   );
-  return [...inRange.filter((a) => DECISIVE.test(a.text)), ...inRange.filter((a) => !DECISIVE.test(a.text))];
+  // The chamber and the Library of Congress record the same vote in different words; keep one per roll call.
+  const seen = new Set<string>();
+  const unique = inRange.filter((a) => {
+    const key = a.vote ? `${a.vote.chamber}|${a.vote.roll}` : `${a.date}|${a.text.replace(/^[^:]+: /, '')}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return [...unique.filter((a) => DECISIVE.test(a.text)), ...unique.filter((a) => !DECISIVE.test(a.text))];
 }
 
 export function amendmentsAdopted(amendments: Amendment[], from: string | null, to: string | null): Amendment[] {

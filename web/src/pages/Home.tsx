@@ -80,7 +80,7 @@ export function Home() {
       <AskField
         no="01"
         label="Your question"
-        hint="A bill number, a bill’s name, or a topic"
+        hint="Type a bill number, a bill’s name or a topic."
         placeholder="What did the Senate change in H.R. 5376?"
         busy={false}
         autoFocus={false}
@@ -89,7 +89,7 @@ export function Home() {
 
       <div className="section-head">
         <h2>Filed examples</h2>
-        <span className="aside">Recorded runs; they open instantly</span>
+        <span className="aside">These runs were recorded earlier and open instantly.</span>
       </div>
       <ul className="schedule examples">
         {FEATURED.map((f, i) => (
@@ -110,14 +110,16 @@ export function Home() {
           How answers are checked
         </Link>
       </div>
-      <div className="sources-grid">
-        {SOURCES.map((s) => (
-          <div key={s.name}>
-            <h3>{s.name}</h3>
-            <p>{s.what}</p>
-          </div>
+      <ol className="schedule sources">
+        {SOURCES.map((s, i) => (
+          <li key={s.name}>
+            <span className="row-no">{i + 1}</span>
+            <span>
+              <strong>{s.name}.</strong> {s.what}
+            </span>
+          </li>
         ))}
-      </div>
+      </ol>
     </div>
   );
 }

@@ -62,6 +62,7 @@ export function groupByClient(filings: FilingT[]): LobbyingClient[] {
       uuid: f.filing_uuid,
       year: f.filing_year,
       period: f.filing_period_display ?? f.filing_type_display ?? '',
+      filer: registrant,
       amount,
       url: f.filing_document_url,
     });

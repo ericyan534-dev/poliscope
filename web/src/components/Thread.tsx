@@ -43,7 +43,8 @@ export function Thread({ initialTurns = [], start, billId, billCitation }: Threa
       setBusy(true);
       const index = prior.length;
       setTurns((ts) => [...ts, newTurn(question, context)]);
-      requestAnimationFrame(() => lastRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      requestAnimationFrame(() => lastRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' }));
       for await (const e of ask(question, context, controller.signal)) {
         setTurns((ts) => ts.map((t, i) => (i === index ? applyEvent(t, e) : t)));
       }
@@ -67,7 +68,14 @@ export function Thread({ initialTurns = [], start, billId, billCitation }: Threa
     <div className="thread">
       {turns.map((t, i) => (
         <div key={i} ref={i === turns.length - 1 ? lastRef : undefined}>
-          <Turn turn={t} index={i} onAsk={(q, b) => void run(q, b)} busy={busy} />
+          <Turn
+            turn={t}
+            index={i}
+            onAsk={(q, b) => void run(q, b)}
+            busy={busy}
+            asked={turns.map((x) => x.question)}
+            firstRecorded={t.recorded && i === 0}
+          />
         </div>
       ))}
       <div className="followup">
@@ -75,11 +83,20 @@ export function Thread({ initialTurns = [], start, billId, billCitation }: Threa
           no={String(turns.length + 1).padStart(2, '0')}
           label={turns.length === 0 ? (subject ? `Ask about ${subject}` : 'Your question') : 'Follow-up question'}
           hint={subject ? `Questions stay about ${subject} unless you name another bill.` : undefined}
-          placeholder={subject ? 'Has it passed either chamber?' : 'Which bills in this Congress deal with insulin prices?'}
+          placeholder={suggestion(subject, turns.map((t) => t.question))}
           busy={busy}
           onAsk={(q) => void run(q)}
         />
       </div>
     </div>
   );
+}
+
+const BILL_SUGGESTIONS = ['Has it passed either chamber?', 'Who lobbied on it?', 'What changed between its versions?', 'Who are its cosponsors?'];
+
+/** A follow-up suggestion the visitor has not already asked. */
+function suggestion(subject: string | undefined, asked: string[]): string {
+  if (!subject) return 'Which bills in this Congress deal with insulin prices?';
+  const done = new Set(asked.map((q) => q.toLowerCase()));
+  return BILL_SUGGESTIONS.find((s) => !done.has(s.toLowerCase())) ?? 'Ask another question about this bill';
 }
