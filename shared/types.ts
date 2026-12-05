@@ -224,7 +224,7 @@ export interface StatusReport {
   name: 'PoliScope';
   version: string;
   ok: boolean;
-  corpus: { bills: number; congresses: number[]; builtAt: string | null };
+  corpus: { bills: number; congresses: number[]; byCongress: { congress: number; bills: number }[]; builtAt: string | null };
   model: { configured: boolean; id: string; budgetLeftToday: number; budgetPerDay: number };
   sources: Record<string, string>;
   killSwitch: boolean;

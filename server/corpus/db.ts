@@ -162,6 +162,12 @@ export class Corpus {
     );
   }
 
+  countsByCongress(): { congress: number; bills: number }[] {
+    return this.db
+      .prepare('SELECT congress, count(*) AS bills FROM bills GROUP BY congress ORDER BY congress')
+      .all() as { congress: number; bills: number }[];
+  }
+
   byId(id: string): IndexedBill | null {
     const r = this.db.prepare('SELECT * FROM bills WHERE id = ?').get(id) as BillRow | undefined;
     return r ? toBill(r) : null;

@@ -224,7 +224,7 @@ export function parseBillStatus(xml: string): ParsedBill {
       id: `${congress}-${t}-${n}`,
       label,
       purpose: str(m.purpose) || str(m.description),
-      sponsor: sp ? `${displayName(sp)} (${str(sp.party)}-${str(sp.state)})` : '',
+      sponsor: sp && displayName(sp) ? `${displayName(sp)}${str(sp.party) ? ` (${str(sp.party)}-${str(sp.state)})` : ''}` : '',
       chamber,
       date: (str(m.proposedDate) || str(m.submittedDate)).slice(0, 10),
       latestAction: str(obj(m.latestAction).text),

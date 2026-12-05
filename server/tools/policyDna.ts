@@ -36,6 +36,8 @@ export async function versionsReport(bill: BillDetail): Promise<VersionsReport> 
     const aligned = alignSections(a, b);
     // An undated version (the enrolled bill) closes at the next dated one.
     const toDate = to.date ?? bill.versions.slice(i + 1).find((v) => v.date)?.date ?? null;
+    // An undated earlier version (the enrolled bill) opens at the last dated one before it.
+    const fromDate = from.date ?? [...bill.versions.slice(0, i)].reverse().find((v) => v.date)?.date ?? null;
     changes.push({
       from: from.code,
       to: to.code,
@@ -45,8 +47,8 @@ export async function versionsReport(bill: BillDetail): Promise<VersionsReport> 
       sectionsFrom: a.length,
       sectionsTo: b.length,
       sections: aligned.sections,
-      between: actionsBetween(bill.actions, from.date, toDate).slice(0, 12),
-      amendmentsAdopted: amendmentsAdopted(bill.amendments, from.date, toDate).slice(0, 12),
+      between: actionsBetween(bill.actions, fromDate, toDate).slice(0, 12),
+      amendmentsAdopted: amendmentsAdopted(bill.amendments, fromDate, toDate).slice(0, 12),
     });
   }
   const report = { billId: bill.id, versions: bill.versions, changes };

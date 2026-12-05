@@ -46,19 +46,28 @@ export async function financeFor(
   for (const { member, role } of members) {
     const known = corpus.member(member.bioguideId);
     const fecIds = known?.fecIds ?? [];
-    const bulk = corpus.fecTotals(fecIds, cycle);
+    // A member who left mid-Congress has no totals for its cycle; the previous cycle stands in, labelled as such.
+    let rowCycle = cycle;
+    let bulk = corpus.fecTotals(fecIds, cycle);
+    if (bulk.length === 0) {
+      const earlier = corpus.fecTotals(fecIds, cycle - 2);
+      if (earlier.length > 0) {
+        bulk = earlier;
+        rowCycle = cycle - 2;
+      }
+    }
     const candId = pickCandidate(fecIds, member, new Set(bulk.map((b) => b.candId)));
     const base: FinanceRow = {
       member,
       role,
       candidateId: candId,
-      cycle,
+      cycle: rowCycle,
       receipts: null,
       individual: null,
       pac: null,
       party: null,
       self: null,
-      url: candId ? candidateUrl(candId, cycle) : null,
+      url: candId ? candidateUrl(candId, rowCycle) : null,
       source: 'none',
     };
     if (!candId) {
@@ -68,9 +77,9 @@ export async function financeFor(
     if (live && liveCalls < live.maxCalls) {
       liveCalls += 1;
       try {
-        const url = `https://api.open.fec.gov/v1/candidate/${candId}/totals/?cycle=${cycle}&api_key=${encodeURIComponent(live.apiKey)}`;
+        const url = `https://api.open.fec.gov/v1/candidate/${candId}/totals/?cycle=${rowCycle}&api_key=${encodeURIComponent(live.apiKey)}`;
         const data = await getJson(url, Totals, { ttlMs: 24 * 3600_000, timeoutMs: 8000, retries: 0 });
-        const t = data.results.find((r) => r.cycle === cycle);
+        const t = data.results.find((r) => r.cycle === rowCycle);
         if (t) {
           rows.push({
             ...base,

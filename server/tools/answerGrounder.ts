@@ -212,9 +212,9 @@ export function billPassages(e: BillEvidence, focus: Focus): PassageIndex {
       ids.finance.push(
         list.add({
           kind: 'finance',
-          label: `${r.member.name}, ${f.cycle} campaign totals (FEC)`,
+          label: `${r.member.name}, ${r.cycle} campaign totals (FEC)`,
           url: r.url!,
-          text: `${r.role} ${memberLabel(r.member)}: in the ${f.cycle} election cycle the campaign committee reported ${money(r.receipts)} in total receipts, including ${money(r.individual)} from individuals, ${money(r.pac)} from political action committees and other committees, ${money(r.party)} from party committees and ${money(r.self)} from the candidate. Source: ${r.source}.`,
+          text: `${r.role} ${memberLabel(r.member)}: in the ${r.cycle} election cycle the campaign committee reported ${money(r.receipts)} in total receipts, including ${money(r.individual)} from individuals, ${money(r.pac)} from political action committees and other committees, ${money(r.party)} from party committees and ${money(r.self)} from the candidate. Source: ${r.source}.`,
         }),
       );
     }

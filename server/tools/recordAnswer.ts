@@ -10,9 +10,15 @@ const c = (...ns: (number | null | undefined)[]) =>
     .map((n) => `[${n}]`)
     .join('');
 
-function firstSentence(text: string): string {
-  const m = /^(.{40,400}?[.;])\s/.exec(text.replace(/\s+/g, ' '));
-  return (m?.[1] ?? text.slice(0, 300)).replace(/;$/, '.');
+/** The first real sentence of a CRS summary, skipping its title and section headings. */
+export function firstSentence(text: string): string {
+  const lines = text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.length > 50 && /[a-z]{3,}/.test(l) && !/^(TITLE|Subtitle|Part|Division|Sec\.|\(Sec)/.test(l));
+  const body = (lines.find((l) => /^This (bill|resolution|joint resolution|concurrent resolution|act)\b/i.test(l)) ?? lines[0] ?? text).replace(/\s+/g, ' ');
+  const m = /^(.{40,400}?[.;])(\s|$)/.exec(body);
+  return (m?.[1] ?? body.slice(0, 300)).replace(/;$/, '.');
 }
 
 function statusSentence(e: BillEvidence, idx: PassageIndex): string {
@@ -29,7 +35,8 @@ function statusSentence(e: BillEvidence, idx: PassageIndex): string {
   }
   const law = b.law ? ` It became Public Law ${b.law}${b.latestAction ? ` on ${longDate(b.latestAction.date)}` : ''} ${c(idx.ids.actions)}.` : '';
   if (parts.length === 0) {
-    return `The latest recorded action, on ${longDate(b.latestAction?.date)}, reads: “${b.latestAction?.text ?? ''}” ${c(idx.ids.actions ?? idx.ids.bill)}.`;
+    const neither = b.type.endsWith('res') && !b.type.includes('j') ? 'has had no floor vote yet' : 'has passed neither chamber';
+    return `${b.citation} ${neither}; its latest recorded action, on ${longDate(b.latestAction?.date)}, reads: “${b.latestAction?.text ?? ''}” ${c(idx.ids.actions ?? idx.ids.bill)}.`;
   }
   const joined = parts.length === 2 ? `${parts[0]}, and ${parts[1]}` : parts[0];
   return `In the record, ${joined} ${c(idx.ids.actions)}.${law}`;
@@ -85,7 +92,7 @@ export function recordBillAnswer(e: BillEvidence, idx: PassageIndex, focus: Focu
       const s = rows.find((r) => r.role === 'Sponsor');
       if (s) {
         out.push(
-          `In the ${e.influence.finance.cycle} cycle, sponsor ${s.member.name}'s campaign reported ${money(s.receipts)} in receipts, ${money(s.individual)} of it from individuals and ${money(s.pac)} from political action committees and other committees ${c(idx.ids.finance[0])}.`,
+          `In the ${s.cycle} cycle, sponsor ${s.member.name}'s campaign reported ${money(s.receipts)} in receipts, ${money(s.individual)} of it from individuals and ${money(s.pac)} from political action committees and other committees ${c(idx.ids.finance[0])}.`,
         );
       }
       const co = rows.filter((r) => r.role === 'Cosponsor').slice(0, 2);

@@ -65,8 +65,8 @@ const State = Annotation.Root({
   focus: Annotation<Focus>(),
   resolution: Annotation<Resolution | null>(),
   bill: Annotation<BillDetail | null>(),
-  versions: Annotation<VersionsReport | null>(),
-  influence: Annotation<InfluenceReport | null>(),
+  versionsReport: Annotation<VersionsReport | null>(),
+  influenceReport: Annotation<InfluenceReport | null>(),
   sections: Annotation<BillEvidence['sections']>(),
   hits: Annotation<Hit[]>(),
   passages: Annotation<Passage[]>(),
@@ -183,10 +183,10 @@ export function buildGraph(deps: GraphDeps) {
     try {
       const report = s.bill ? await versionsReport(s.bill) : null;
       step(config, 'versions', 'done', report ? `${report.versions.length} versions, ${report.changes.length} comparisons` : undefined);
-      return { versions: report };
+      return { versionsReport: report };
     } catch {
       step(config, 'versions', 'done', 'Some texts could not be read');
-      return { versions: null, problems: ['Some text versions could not be read from GovInfo just now.'] };
+      return { versionsReport: null, problems: ['Some text versions could not be read from GovInfo just now.'] };
     }
   };
 
@@ -202,10 +202,10 @@ export function buildGraph(deps: GraphDeps) {
         'done',
         report ? `${report.lobbying.filingCount} lobbying reports, ${report.finance.rows.length} campaigns` : undefined,
       );
-      return { influence: report };
+      return { influenceReport: report };
     } catch {
       step(config, 'influence', 'done', 'The money sources did not answer');
-      return { influence: null, problems: ['Lobbying and campaign finance sources could not be reached just now.'] };
+      return { influenceReport: null, problems: ['Lobbying and campaign finance sources could not be reached just now.'] };
     }
   };
 
@@ -223,7 +223,7 @@ export function buildGraph(deps: GraphDeps) {
     step(config, 'retrieve', 'start');
     if (s.bill) {
       const index = billPassages(
-        { bill: s.bill, versions: s.versions, influence: s.influence, sections: s.sections ?? [] },
+        { bill: s.bill, versions: s.versionsReport, influence: s.influenceReport, sections: s.sections ?? [] },
         s.focus,
       );
       emit(config, { type: 'passages', passages: index.passages });
@@ -239,7 +239,7 @@ export function buildGraph(deps: GraphDeps) {
   const compose = async (s: S, config: LangGraphRunnableConfig): Promise<Partial<S>> => {
     step(config, 'compose', 'start');
     const evidence: BillEvidence | null = s.bill
-      ? { bill: s.bill, versions: s.versions, influence: s.influence, sections: s.sections ?? [] }
+      ? { bill: s.bill, versions: s.versionsReport, influence: s.influenceReport, sections: s.sections ?? [] }
       : null;
 
     if (s.intent === 'advice') {

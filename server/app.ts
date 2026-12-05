@@ -101,6 +101,7 @@ export function createApp(cfg: AppConfig) {
       corpus: {
         bills: cfg.corpus.count(),
         congresses: cfg.corpus.congresses(),
+        byCongress: cfg.corpus.countsByCongress(),
         builtAt: cfg.corpus.meta('built_at'),
       },
       model: {
