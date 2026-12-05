@@ -61,8 +61,6 @@ export function Thread({ initialTurns = [], start, billId, billCitation }: Threa
     }
   }, [start, run]);
 
-  useEffect(() => () => abort.current?.abort(), []);
-
   const subject = billCitation ?? [...turns].reverse().find((t) => t.bill)?.bill?.citation;
 
   return (
