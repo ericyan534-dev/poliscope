@@ -86,25 +86,61 @@ export interface LdaResult {
   years: number[];
 }
 
+const MAX_PAGES = 10;
+const CONCURRENCY = 4;
+
+/** Runs tasks with at most `limit` in flight. */
+async function pooled<T>(tasks: (() => Promise<T>)[], limit: number): Promise<T[]> {
+  const out: T[] = new Array(tasks.length);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(limit, tasks.length) }, async () => {
+      while (next < tasks.length) {
+        const i = next++;
+        out[i] = await tasks[i]!();
+      }
+    }),
+  );
+  return out;
+}
+
 export async function lobbyingFor(
   bill: { type: BillType; number: number; congress: number; citation: string },
   apiKey: string | undefined,
+  now: Date = new Date(),
 ): Promise<LdaResult> {
   const years = congressYears(bill.congress);
   const headers: Record<string, string> = apiKey ? { authorization: `Token ${apiKey}` } : {};
   const seen = new Map<string, FilingT>();
-  for (const year of years) {
-    let url: string | null =
-      `https://lda.gov/api/v1/filings/?filing_specific_lobbying_issues=${encodeURIComponent(bill.citation)}&filing_year=${year}&page_size=25`;
-    for (let page = 0; url && page < 10; page += 1) {
-      const data: z.infer<typeof Page> = await getJson(url, Page, { ttlMs: 24 * 3600_000, timeoutMs: 20_000, headers });
-      for (const f of data.results) {
-        if (f.lobbying_activities.some((a) => a.description && mentionsBill(a.description, bill.type, bill.number))) {
-          seen.set(f.filing_uuid, f);
-        }
+  const keep = (data: z.infer<typeof Page>) => {
+    for (const f of data.results) {
+      if (f.lobbying_activities.some((a) => a.description && mentionsBill(a.description, bill.type, bill.number))) {
+        seen.set(f.filing_uuid, f);
       }
-      url = data.next && new URL(data.next).host === 'lda.gov' ? data.next : null;
+    }
+  };
+  // A finished year's filings barely change, so they stay cached for a month; the current year for a day.
+  const ttlFor = (year: number) => (year < now.getUTCFullYear() ? 30 * 24 * 3600_000 : 24 * 3600_000);
+
+  // The first page of each year says how many filings there are; the rest are then fetched side by side.
+  const firsts = await Promise.all(
+    years.map(async (year) => {
+      const url = `https://lda.gov/api/v1/filings/?filing_specific_lobbying_issues=${encodeURIComponent(bill.citation)}&filing_year=${year}&page_size=25`;
+      const data: z.infer<typeof Page> = await getJson(url, Page, { ttlMs: ttlFor(year), timeoutMs: 20_000, headers });
+      return { year, data };
+    }),
+  );
+  const rest: (() => Promise<z.infer<typeof Page>>)[] = [];
+  for (const { year, data } of firsts) {
+    keep(data);
+    if (!data.next || new URL(data.next).host !== 'lda.gov') continue;
+    const pages = Math.min(MAX_PAGES, Math.ceil(data.count / Math.max(1, data.results.length)));
+    for (let k = 2; k <= pages; k += 1) {
+      // Built from the server's own next link, so the address is exactly the one it hands out.
+      const url = data.next.replace(/([?&])page=\d+/, `$1page=${k}`);
+      rest.push(() => getJson(url, Page, { ttlMs: ttlFor(year), timeoutMs: 20_000, headers }));
     }
   }
+  for (const data of await pooled(rest, CONCURRENCY)) keep(data);
   return { filings: Array.from(seen.values()), years };
 }

@@ -10,8 +10,22 @@ export interface InfluenceKeys {
 }
 
 const MAX_MEMBERS = 40;
+const MEMO_MS = 3600_000;
+const memo = new Map<string, { at: number; report: InfluenceReport }>();
 
+/** The finished report for a bill, reused for an hour; the filings and totals underneath have their own caches. */
 export async function influenceReport(corpus: Corpus, bill: BillDetail, keys: InfluenceKeys): Promise<InfluenceReport> {
+  const hit = memo.get(bill.id);
+  if (hit && Date.now() - hit.at < MEMO_MS) return hit.report;
+  const report = await buildInfluenceReport(corpus, bill, keys);
+  if (report.lobbying.available) {
+    memo.set(bill.id, { at: Date.now(), report });
+    if (memo.size > 200) memo.delete(memo.keys().next().value as string);
+  }
+  return report;
+}
+
+async function buildInfluenceReport(corpus: Corpus, bill: BillDetail, keys: InfluenceKeys): Promise<InfluenceReport> {
   const members: { member: Member; role: FinanceRow['role'] }[] = [
     ...(bill.sponsor ? [{ member: bill.sponsor, role: 'Sponsor' as const }] : []),
     ...bill.cosponsors.slice(0, MAX_MEMBERS).map((c) => ({ member: c as Member, role: 'Cosponsor' as const })),
