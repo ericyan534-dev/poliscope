@@ -14,6 +14,8 @@ FROM deps AS build
 COPY . .
 RUN test -f data/corpus.sqlite && test -d data/models
 RUN npm run build && npx tsx scripts/warm.mts
+# Lobbying pages for the featured bills, fetched on the US host by scripts/seed-lobbying.mts.
+RUN mkdir -p data/cache && cp seed/cache/*.json.gz data/cache/ 2>/dev/null || true
 
 FROM toolchain AS prod-deps
 WORKDIR /app

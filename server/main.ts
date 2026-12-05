@@ -6,6 +6,8 @@ import { Corpus } from './corpus/db.ts';
 import { localEmbedder } from './corpus/embed.ts';
 import { setDiskCache } from './lib/http.ts';
 import { geminiModel } from './llm/gemini.ts';
+import { citationFor, parseBillId } from './lib/bills.ts';
+import { lobbyingFor } from './sources/lda.ts';
 
 const env = process.env;
 const dataDir = resolve(env.DATA_DIR ?? 'data');
@@ -47,6 +49,14 @@ const server = app.listen(port, '0.0.0.0', () => {
     `${JSON.stringify({ t: new Date().toISOString(), msg: 'listening', port, bills: corpus.count(), model: model ? modelId : null, embeddings: Boolean(embedder) })}\n`,
   );
 });
+
+// Refresh the featured bills' lobbying filings in the background whenever the machine wakes.
+setTimeout(() => {
+  for (const id of ['117-hr-5376', '118-hr-7521', '119-s-4512']) {
+    const k = parseBillId(id)!;
+    lobbyingFor({ ...k, citation: citationFor(k.type, k.number) }, env.LDA_API_KEY || undefined).catch(() => undefined);
+  }
+}, 2000).unref();
 
 const stop = () => {
   server.close(() => process.exit(0));

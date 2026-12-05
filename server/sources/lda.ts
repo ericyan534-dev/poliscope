@@ -119,8 +119,9 @@ export async function lobbyingFor(
       }
     }
   };
-  // A finished year's filings barely change, so they stay cached for a month; the current year for a day.
-  const ttlFor = (year: number) => (year < now.getUTCFullYear() ? 30 * 24 * 3600_000 : 24 * 3600_000);
+  // Filings for a year long past are settled; last year's may still be amended; this year's change daily.
+  const DAY = 24 * 3600_000;
+  const ttlFor = (year: number) => (year <= now.getUTCFullYear() - 2 ? 365 * DAY : year < now.getUTCFullYear() ? 30 * DAY : DAY);
 
   // The first page of each year says how many filings there are; the rest are then fetched side by side.
   const firsts = await Promise.all(
