@@ -151,6 +151,11 @@ export async function getText(url: string, opts: GetOptions = {}): Promise<strin
         // 4xx other than 429 will not improve with a retry.
         if (res.status !== 429 && res.status < 500) throw err;
         lastError = err;
+        if (res.status === 429 && attempt < retries) {
+          // A rate limit names its own wait; honour it, up to 20 seconds.
+          const wait = Number(res.headers.get('retry-after'));
+          await sleep(Math.min(20_000, Number.isFinite(wait) && wait > 0 ? wait * 1000 : 3000));
+        }
         continue;
       }
       const entry = { body, at: Date.now() };

@@ -87,7 +87,7 @@ export interface LdaResult {
 }
 
 const MAX_PAGES = 10;
-const CONCURRENCY = 4;
+const CONCURRENCY = 2;
 
 /** Runs tasks with at most `limit` in flight. */
 async function pooled<T>(tasks: (() => Promise<T>)[], limit: number): Promise<T[]> {
@@ -127,7 +127,7 @@ export async function lobbyingFor(
   const firsts = await Promise.all(
     years.map(async (year) => {
       const url = `https://lda.gov/api/v1/filings/?filing_specific_lobbying_issues=${encodeURIComponent(bill.citation)}&filing_year=${year}&page_size=25`;
-      const data: z.infer<typeof Page> = await getJson(url, Page, { ttlMs: ttlFor(year), timeoutMs: 20_000, headers });
+      const data: z.infer<typeof Page> = await getJson(url, Page, { ttlMs: ttlFor(year), timeoutMs: 20_000, headers, retries: 3 });
       return { year, data };
     }),
   );
@@ -139,7 +139,7 @@ export async function lobbyingFor(
     for (let k = 2; k <= pages; k += 1) {
       // Built from the server's own next link, so the address is exactly the one it hands out.
       const url = data.next.replace(/([?&])page=\d+/, `$1page=${k}`);
-      rest.push(() => getJson(url, Page, { ttlMs: ttlFor(year), timeoutMs: 20_000, headers }));
+      rest.push(() => getJson(url, Page, { ttlMs: ttlFor(year), timeoutMs: 20_000, headers, retries: 3 }));
     }
   }
   for (const data of await pooled(rest, CONCURRENCY)) keep(data);
