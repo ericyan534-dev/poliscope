@@ -116,8 +116,8 @@ daily model budget, the edge secret, the kill switch and input caps.
 
 ## Deployment
 
-The API runs on Fly.io ([`fly.toml`](fly.toml), [`Dockerfile`](Dockerfile)); the image build runs the ingest, so
-the index ships inside the image. The site is a Cloudflare Worker with static assets ([`edge/`](edge/)) that
+The API runs on Fly.io ([`fly.toml`](fly.toml), [`Dockerfile`](Dockerfile)). Run `npm run ingest` before
+`fly deploy`: the index and the embedding model travel in the build context and ship inside the image. The site is a Cloudflare Worker with static assets ([`edge/`](edge/)) that
 serves the built front end and forwards `/api/*` to Fly with a shared secret. `GET /api/status` reports the
 index, the model and today's remaining budget.
 

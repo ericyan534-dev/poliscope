@@ -1,6 +1,8 @@
 **/node_modules
 dist
-data
+data/bulk
+data/cache
+data/*.building
 edge
 .env
 .env.*
