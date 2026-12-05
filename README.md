@@ -1,5 +1,19 @@
 # PoliScope
 
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
+  <img src=".github/assets/banner-light.svg" alt="PoliScope: A source-grounded legislative intelligence platform for US federal legislation." width="1200" height="200">
+</picture>
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2F4A8A?style=flat-square&labelColor=17181A" alt="License" height="20"></a>
+  <a href="https://github.com/ericyan534-dev/poliscope/commits/main"><img src="https://img.shields.io/github/last-commit/ericyan534-dev/poliscope?style=flat-square&labelColor=17181A&color=2F4A8A" alt="Last commit" height="20"></a>
+  <img src="https://img.shields.io/github/languages/top/ericyan534-dev/poliscope?style=flat-square&labelColor=17181A&color=2F4A8A" alt="Top language" height="20">
+  <a href="https://github.com/ericyan534-dev/poliscope/stargazers"><img src="https://img.shields.io/github/stars/ericyan534-dev/poliscope?style=flat-square&labelColor=17181A&color=2F4A8A" alt="Stars" height="20"></a>
+</p>
+
 **A source-grounded legislative intelligence platform for US federal legislation.**
 
 PoliScope is a full-stack transparency explorer powered by a LangGraph-based
@@ -149,3 +163,10 @@ To reach production parity with the GCP-first reference architecture, add the fo
 * The orchestrator intentionally degrades gracefully: missing keys or empty lookups surface explanatory notes in the UI. If Vertex credentials are absent the answer-grounder reverts to deterministic summaries and the guardrail relies on regex heuristics.
 * All APIs are invoked with strict JSON contracts so the system can scale to Cloud Run Jobs or Workflows for scheduled ingestion.
 * Guardrails enforce descriptive, non-advisory tone; extend the regex patterns or integrate a hosted moderation endpoint as needed.
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/divider-dark.svg">
+  <img src=".github/assets/divider-light.svg" alt="Decorative wave divider" width="1200" height="40">
+</picture>
+</p>
