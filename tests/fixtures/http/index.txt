@@ -1,7 +1,7 @@
 ad5fce57ea68f0d28970 https://www.govinfo.gov/bulkdata/BILLSTATUS/117/hr/BILLSTATUS-117hr5376.xml
 5092df567e939eac7ff4 https://www.govinfo.gov/content/pkg/BILLS-117hr5376eas/xml/BILLS-117hr5376eas.xml
-c3320351c21292fb353a https://www.govinfo.gov/content/pkg/PLAW-117publ169/uslm/PLAW-117publ169.xml
 de0549f8dc4b7016912f https://www.govinfo.gov/content/pkg/BILLS-117hr5376enr/xml/BILLS-117hr5376enr.xml
+c3320351c21292fb353a https://www.govinfo.gov/content/pkg/PLAW-117publ169/uslm/PLAW-117publ169.xml
 5032099feb5657ef8249 https://www.govinfo.gov/content/pkg/BILLS-117hr5376rh/xml/BILLS-117hr5376rh.xml
 2e915d03129531193130 https://www.govinfo.gov/content/pkg/BILLS-117hr5376eh/xml/BILLS-117hr5376eh.xml
 c39549cc0bd0a73c2447 https://www.govinfo.gov/content/pkg/BILLS-117hr5376pcs/xml/BILLS-117hr5376pcs.xml
