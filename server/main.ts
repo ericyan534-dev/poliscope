@@ -54,7 +54,7 @@ const server = app.listen(port, '0.0.0.0', () => {
 setTimeout(() => {
   for (const id of ['117-hr-5376', '118-hr-7521', '119-s-4512']) {
     const k = parseBillId(id)!;
-    lobbyingFor({ ...k, citation: citationFor(k.type, k.number) }, env.LDA_API_KEY || undefined).catch(() => undefined);
+    lobbyingFor({ ...k, citation: citationFor(k.type, k.number) }, env.LDA_API_KEY || undefined, new Date(), 600_000).catch(() => undefined);
   }
 }, 2000).unref();
 

@@ -18,7 +18,7 @@ export async function influenceReport(corpus: Corpus, bill: BillDetail, keys: In
   const hit = memo.get(bill.id);
   if (hit && Date.now() - hit.at < MEMO_MS) return hit.report;
   const report = await buildInfluenceReport(corpus, bill, keys);
-  if (report.lobbying.available) {
+  if (report.lobbying.available && report.lobbying.complete) {
     memo.set(bill.id, { at: Date.now(), report });
     if (memo.size > 200) memo.delete(memo.keys().next().value as string);
   }
@@ -51,6 +51,7 @@ async function buildInfluenceReport(corpus: Corpus, bill: BillDetail, keys: Infl
         note: 'The Senate lobbying disclosure service did not answer just now, so lobbying filings are missing from this view.',
         years: [],
         filingCount: 0,
+        complete: false,
         clients: [],
       },
       finance: { cycle: finance.cycle, rows },
@@ -60,9 +61,12 @@ async function buildInfluenceReport(corpus: Corpus, bill: BillDetail, keys: Infl
     billId: bill.id,
     lobbying: {
       available: true,
-      note: null,
+      note: lobbying.complete
+        ? null
+        : `lda.gov sent ${lobbying.filings.length} of the reports in time; open this tab again in a minute for the rest.`,
       years: lobbying.years,
       filingCount: lobbying.filings.length,
+      complete: lobbying.complete,
       clients: groupByClient(lobbying.filings),
     },
     finance: { cycle: finance.cycle, rows },

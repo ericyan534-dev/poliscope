@@ -175,6 +175,7 @@ export function MoneyFlow({ report, citation }: { report: InfluenceReport; citat
           Each band is a client whose lobbying reports name the bill, sized by the sum as filed. These sums cover every
           issue on those filings, and a firm’s income and its client’s own expenses can overlap.
         </p>
+        {report.lobbying.available && report.lobbying.note && <p className="ledger-note">{report.lobbying.note}</p>}
         {!report.lobbying.available ? (
           <p className="law-text">{report.lobbying.note}</p>
         ) : lobby.length === 0 ? (

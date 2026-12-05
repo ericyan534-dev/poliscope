@@ -84,6 +84,9 @@ function titleCase(s: string): string {
 export interface LdaResult {
   filings: FilingT[];
   years: number[];
+  /** Reports lda.gov says exist across the years searched, and whether every page arrived before the deadline. */
+  reported: number;
+  complete: boolean;
 }
 
 const MAX_PAGES = 10;
@@ -108,7 +111,9 @@ export async function lobbyingFor(
   bill: { type: BillType; number: number; congress: number; citation: string },
   apiKey: string | undefined,
   now: Date = new Date(),
+  budgetMs = 12_000,
 ): Promise<LdaResult> {
+  const deadline = Date.now() + budgetMs;
   const years = congressYears(bill.congress);
   const headers: Record<string, string> = apiKey ? { authorization: `Token ${apiKey}` } : {};
   const seen = new Map<string, FilingT>();
@@ -131,7 +136,7 @@ export async function lobbyingFor(
       return { year, data };
     }),
   );
-  const rest: (() => Promise<z.infer<typeof Page>>)[] = [];
+  const rest: (() => Promise<z.infer<typeof Page> | null>)[] = [];
   for (const { year, data } of firsts) {
     keep(data);
     if (!data.next || new URL(data.next).host !== 'lda.gov') continue;
@@ -139,9 +144,17 @@ export async function lobbyingFor(
     for (let k = 2; k <= pages; k += 1) {
       // Built from the server's own next link, so the address is exactly the one it hands out.
       const url = data.next.replace(/([?&])page=\d+/, `$1page=${k}`);
-      rest.push(() => getJson(url, Page, { ttlMs: ttlFor(year), timeoutMs: 20_000, headers, retries: 3 }));
+      // A page that cannot arrive before the deadline is left for the next visit, when the cache has more.
+      rest.push(async () => {
+        const left = deadline - Date.now();
+        if (left < 500) return null;
+        const timer = new Promise<null>((r) => setTimeout(() => r(null), left));
+        return Promise.race([getJson(url, Page, { ttlMs: ttlFor(year), timeoutMs: 20_000, headers, retries: 3 }).catch(() => null), timer]);
+      });
     }
   }
-  for (const data of await pooled(rest, CONCURRENCY)) keep(data);
-  return { filings: Array.from(seen.values()), years };
+  const pages = await pooled(rest, CONCURRENCY);
+  for (const data of pages) if (data) keep(data);
+  const reported = firsts.reduce((n, f) => n + f.data.count, 0);
+  return { filings: Array.from(seen.values()), years, reported, complete: pages.every((p) => p !== null) };
 }

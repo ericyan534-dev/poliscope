@@ -161,6 +161,8 @@ export interface InfluenceReport {
     note: string | null;
     years: number[];
     filingCount: number;
+    /** False when lda.gov was too slow to send every page this time; the cache fills in on the next visit. */
+    complete: boolean;
     clients: LobbyingClient[];
   };
   finance: { cycle: number; rows: FinanceRow[] };
