@@ -51,7 +51,8 @@ function Sankey({
   const height = Math.max(240, Math.min(560, Math.max(leftNames.size, rightCount) * 52));
   let content = null;
   if (width > 0) {
-    const labelRoom = Math.min(260, width * 0.32);
+    // Room for a 15 px label and its amount on each side; long names are shortened rather than clipped.
+    const labelRoom = Math.min(360, width * 0.36);
     const layout = sankey<NodeExtra, LinkExtra>()
       .nodeId((n) => n.name)
       .nodeWidth(12)
@@ -87,7 +88,7 @@ function Sankey({
             <g key={n.name}>
               <rect x={x0} y={y0} width={x1 - x0} height={Math.max(2, y1 - y0)} rx={3} fill="#1b1f24" />
               <text x={left ? x0 - 8 : x1 + 8} y={(y0 + y1) / 2 + 4} textAnchor={left ? 'end' : 'start'}>
-                <tspan className="flow-label strong">{n.name.length > 30 ? `${n.name.slice(0, 29)}…` : n.name}</tspan>
+                <tspan className="flow-label strong">{n.name.length > 26 ? `${n.name.slice(0, 25).trimEnd()}…` : n.name}</tspan>
                 <tspan className="flow-amount"> {amountOf ? amountOf(n.name, n.value ?? 0) : money(n.value ?? 0)}</tspan>
               </text>
             </g>

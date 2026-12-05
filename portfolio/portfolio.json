@@ -32,7 +32,7 @@
     {
       "file": "shot-4.png",
       "label": "Lobbying and money",
-      "alt": "A flow diagram of the clients whose lobbying reports name H.R. 7521, led by ByteDance and Oracle, with each report linked to lda.gov."
+      "alt": "A flow diagram of the clients whose lobbying reports name H.R. 7521, led by ByteDance and Oracle, sized by the sums on their filings."
     }
   ]
 }
