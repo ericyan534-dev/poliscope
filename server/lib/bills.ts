@@ -138,3 +138,9 @@ export function versionPageUrl(xmlUrl: string): string {
   const pkg = /\/pkg\/([A-Za-z0-9-]+)\//.exec(xmlUrl);
   return pkg?.[1] ? `https://www.govinfo.gov/app/details/${pkg[1]}` : xmlUrl;
 }
+
+/** "TIM" -> "Tim", "McCARTHY" stays as written when it already mixes case. */
+export function nameCase(s: string): string {
+  return s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s'-])([a-z])/g, (_m, p: string, c: string) => p + c.toUpperCase()) : s;
+}
+

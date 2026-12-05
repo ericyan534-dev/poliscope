@@ -46,3 +46,13 @@ describe('adviceInProse', () => {
     expect(adviceInProse('Supporters say it lowers costs, according to the sponsor’s statement [2].')).toBeNull();
   });
 });
+
+import { focusOf } from '../server/graph/graph.ts';
+
+describe('focusOf', () => {
+  it('reads money questions as money and spending provisions as content', () => {
+    expect(focusOf('Who lobbied on this bill, and who funds its sponsors?').influence).toBe(true);
+    expect(focusOf('What does the CHIPS and Science Act fund?').influence).toBe(false);
+    expect(focusOf('What changed between the House and the Senate?').versions).toBe(true);
+  });
+});

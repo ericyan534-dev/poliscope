@@ -1,7 +1,7 @@
 // The read-only bill index: SQLite with FTS5 for BM25, plus 8-bit embeddings held in memory.
 import Database from 'better-sqlite3';
 import type { BillStatus, BillSummary, BillType, Member } from '../../shared/types.ts';
-import { billPageUrl } from '../lib/bills.ts';
+import { billPageUrl, nameCase } from '../lib/bills.ts';
 
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS bills (
@@ -79,6 +79,11 @@ export interface IndexedBill extends BillSummary {
   subjects: string;
 }
 
+/** Index rows built before names were normalised keep capitals such as "TIM RYAN"; fix them on read. */
+function withNameCase(m: Member): Member {
+  return { ...m, name: m.name.split(' ').map(nameCase).join(' ') };
+}
+
 function toBill(r: BillRow): IndexedBill {
   const type = r.type as BillType;
   return {
@@ -90,7 +95,7 @@ function toBill(r: BillRow): IndexedBill {
     citation: r.citation,
     title: r.title,
     officialTitle: r.official_title,
-    sponsor: r.sponsor ? (JSON.parse(r.sponsor) as Member) : null,
+    sponsor: r.sponsor ? withNameCase(JSON.parse(r.sponsor) as Member) : null,
     cosponsorCount: r.cosponsor_count,
     policyArea: r.policy_area,
     introduced: r.introduced,

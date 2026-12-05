@@ -80,7 +80,7 @@ type S = typeof State.State;
 export function focusOf(question: string): Focus {
   return {
     versions: /chang|version|differ|amend|rewr|replac|between the (house|senate)|house and (the )?senate|senate and (the )?house|text/i.test(question),
-    influence: /lobby|fund|donor|money|financ|contribut|\bpacs?\b|campaign|paid|spend|raise/i.test(question),
+    influence: /lobby|who funds|funded by|funders?\b|donor|money|financ|contribut|\bpacs?\b|campaign|paid|raise/i.test(question),
     status: /pass|status|vote|sign|law\b|where is|happen|chamber|stage|progress|veto/i.test(question),
     content: /what does|what would|provision|section|require|say|cover|do\b|does it|insulin|tax|price|cost/i.test(question),
   };

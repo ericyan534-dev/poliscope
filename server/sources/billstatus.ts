@@ -19,6 +19,7 @@ import {
   versionCodeFromUrl,
   stageRank,
   ordinal,
+  nameCase,
 } from '../lib/bills.ts';
 
 const ARRAY_PATHS = new Set([
@@ -90,9 +91,9 @@ function memberFrom(n: Node): Member {
 
 /** "Rep. Yarmuth, John A. [D-KY-3]" -> "John A. Yarmuth"; falls back to the full name. */
 function displayName(n: Node): string {
-  const first = str(n.firstName);
-  const last = str(n.lastName);
-  const middle = str(n.middleName);
+  const first = nameCase(str(n.firstName));
+  const last = nameCase(str(n.lastName));
+  const middle = nameCase(str(n.middleName));
   if (first && last) return [first, middle, last].filter(Boolean).join(' ');
   return str(n.fullName);
 }
