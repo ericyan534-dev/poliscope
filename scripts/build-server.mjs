@@ -1,14 +1,6 @@
-// Bundles the server into one ES module; packages stay in node_modules.
+// Bundles the server, and the script that records the featured journeys, into ES modules.
 import { build } from 'esbuild';
 
-await build({
-  entryPoints: ['server/main.ts'],
-  outfile: 'dist/server/main.mjs',
-  bundle: true,
-  platform: 'node',
-  target: 'node22',
-  format: 'esm',
-  packages: 'external',
-  sourcemap: false,
-  logLevel: 'warning',
-});
+const common = { bundle: true, platform: 'node', target: 'node22', format: 'esm', packages: 'external', logLevel: 'warning' };
+await build({ ...common, entryPoints: ['server/main.ts'], outfile: 'dist/server/main.mjs' });
+await build({ ...common, entryPoints: ['scripts/precompute.ts'], outfile: 'dist/scripts/precompute.mjs' });
