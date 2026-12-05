@@ -504,7 +504,8 @@ function Comparison({ bill, from, to }: { bill: BillDetail; from: string; to: st
 
 /** Starts a new line at each subsection marker, "(a)", "(1)", "(A)", "(ii)", so a long section reads like the bill. */
 function breakAtEnumerators(text: string): string {
-  return text.replace(/ (?=\((?:[a-z]{1,4}|[0-9]{1,3}|[A-Z]{1,3})\) )/g, '\n');
+  // Only a marker that opens a heading or a sentence starts a line; "paragraph (2) of section 55" stays whole.
+  return text.replace(/ (?=\((?:[a-z]{1,4}|[0-9]{1,3}|[A-Z]{1,3})\) [A-Z“])/g, '\n');
 }
 
 /** A long unchanged run, shortened to its edges with a control that shows the rest. */
@@ -721,7 +722,15 @@ function recordVoice(p: string): string {
   const dashed = p.replace(/\s*--\s*/g, '—');
   return dashed
     .split('—')
-    .map((part) => (part === part.toUpperCase() && /[A-Z]{3}/.test(part) ? part.charAt(0) + part.slice(1).toLowerCase() : part))
+    .map((part) =>
+      part === part.toUpperCase() && /[A-Z]{3}/.test(part)
+        ? part
+            .toLowerCase()
+            .replace(/\b([a-z])([a-z]*)/g, (w, a: string, rest: string, i: number) =>
+              i > 0 && /^(of|on|and|the|for|to|in|a|an|or)$/.test(w) ? w : a.toUpperCase() + rest,
+            )
+        : part,
+    )
     .join('—')
     .replace(/\b(Title|Part|Subtitle|Division) ([ivxlcdm]+)\b/gi, (_m, w: string, n: string) => `${w} ${n.toUpperCase()}`);
 }
