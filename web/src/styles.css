@@ -57,11 +57,12 @@
   --gutter: clamp(16px, 4vw, 40px);
   --measure: 66ch;
   --r: 10px;
-  --t-13: 0.8125rem;
-  --t-14: 0.875rem;
-  --t-15: 0.9375rem;
-  --t-17: 1.0625rem;
-  --t-19: 1.1875rem;
+  /* Floor: labels 14 px, reading text 16 px. */
+  --t-13: 0.875rem;
+  --t-14: 1rem;
+  --t-15: 1rem;
+  --t-17: 1.125rem;
+  --t-19: 1.25rem;
   --t-22: 1.375rem;
   --t-28: 1.75rem;
   --t-36: 2.25rem;
@@ -520,6 +521,61 @@ a:hover {
   color: var(--ink-2);
 }
 
+.recent {
+  margin: 8px 0 24px;
+}
+.recent-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0 0 10px;
+}
+.recent-head h2 {
+  margin: 0;
+  font-size: var(--t-19);
+  font-weight: 800;
+}
+.recent ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+.recent-card {
+  display: grid;
+  gap: 2px;
+  padding: 14px 16px;
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: 0 1px 2px rgb(27 31 36 / 8%);
+  height: 100%;
+}
+.recent-card:hover {
+  box-shadow: 0 1px 2px rgb(27 31 36 / 8%), 0 6px 18px rgb(27 31 36 / 10%);
+}
+.recent-card .cit {
+  font-size: var(--t-13);
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.recent-card .title {
+  font-weight: 700;
+  line-height: 1.3;
+}
+.recent-card .meta {
+  font-size: var(--t-13);
+  color: var(--ink-2);
+}
+.recent .section-sub {
+  margin: 8px 0 0;
+}
+
 .facts-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -590,7 +646,7 @@ a:hover {
   align-items: center;
   gap: 10px;
   margin: 0 0 6px;
-  font-size: var(--t-13);
+  font-size: var(--t-15);
   color: var(--ink-2);
   font-weight: 600;
 }
@@ -759,13 +815,13 @@ a:hover {
   text-transform: none;
 }
 .answer-head span {
-  font-size: var(--t-13);
+  font-size: var(--t-15);
   color: var(--ink-2);
 }
 .answer {
   max-width: var(--measure);
   font-family: var(--law);
-  font-size: 1.1875rem;
+  font-size: 1.25rem;
   line-height: 1.62;
 }
 .answer p {
@@ -775,8 +831,8 @@ a:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 1.45em;
-  height: 1.45em;
+  min-width: 1.6rem;
+  height: 1.6rem;
   padding: 0 0.3em;
   margin: 0 1px;
   border-radius: 999px;
@@ -784,10 +840,10 @@ a:hover {
   background: var(--surface);
   font-family: var(--sans);
   font-weight: 800;
-  font-size: 0.68em;
+  font-size: 0.875rem;
   line-height: 1;
   text-decoration: none;
-  vertical-align: 0.25em;
+  vertical-align: 0.2em;
   transition: background-color 120ms ease-out, color 120ms ease-out;
 }
 .cite.k-record {
@@ -934,6 +990,31 @@ a:hover {
 }
 .more summary:hover {
   color: var(--ink);
+}
+
+.next-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 0;
+}
+.start {
+  padding: 32px 0 8px;
+}
+.start h1,
+.empty h1 {
+  margin: 0 0 6px;
+  font-size: var(--t-28);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+.btn-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.btn-link:hover {
+  color: var(--on-sign);
 }
 
 .followup {
@@ -1145,11 +1226,11 @@ a:hover {
 .roundel {
   display: inline-grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   color: #fff;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 800;
 }
 .r-house {
@@ -1535,14 +1616,14 @@ a:hover {
   font-family: var(--sans);
 }
 .flow-label {
-  font-size: 13px;
+  font-size: 15px;
   fill: var(--ink);
 }
 .flow-label.strong {
   font-weight: 700;
 }
 .flow-amount {
-  font-size: 12px;
+  font-size: 14px;
   fill: var(--ink-2);
 }
 .bars {
@@ -1683,7 +1764,7 @@ table.ledger {
   padding: 14px var(--gutter);
   max-width: var(--wrap);
   margin: 0 auto;
-  font-size: var(--t-13);
+  font-size: var(--t-15);
 }
 .foot a {
   color: var(--on-sign);

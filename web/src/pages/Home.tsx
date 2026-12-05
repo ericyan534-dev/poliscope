@@ -6,6 +6,7 @@ import { AskField } from '../components/AskField.tsx';
 import { RouteMap, type Stop } from '../components/RouteMap.tsx';
 import { FEATURED } from '../lib/featured.ts';
 import { longDate, ordinal } from '../lib/format.ts';
+import { clearRecent, readRecent, type RecentBill } from '../lib/recent.ts';
 
 interface HeroRoute {
   billId: string;
@@ -26,6 +27,7 @@ export function Home() {
   const navigate = useNavigate();
   const [status, setStatus] = useState<StatusReport | null>(null);
   const [hero, setHero] = useState<HeroRoute | null>(null);
+  const [recent, setRecent] = useState<RecentBill[]>(() => readRecent());
 
   useEffect(() => {
     const c = new AbortController();
@@ -55,6 +57,38 @@ export function Home() {
           onAsk={(q) => navigate(`/ask?q=${encodeURIComponent(q)}`)}
         />
       </section>
+
+      {recent.length > 0 && (
+        <section className="recent" aria-labelledby="recent-title">
+          <div className="recent-head">
+            <h2 id="recent-title">Pick up where you left off</h2>
+            <button
+              type="button"
+              className="chip"
+              onClick={() => {
+                clearRecent();
+                setRecent([]);
+              }}
+            >
+              Clear this list
+            </button>
+          </div>
+          <ul>
+            {recent.map((b) => (
+              <li key={b.id}>
+                <Link to={`/bill/${b.id}`} className="recent-card">
+                  <span className="cit">
+                    {b.citation} · {ordinal(b.congress)} Congress
+                  </span>
+                  <span className="title">{b.title}</span>
+                  <span className="meta">{b.status}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="section-sub">Kept only in this browser.</p>
+        </section>
+      )}
 
       <section className="route hero-route" aria-labelledby="hero-route-title">
         <div className="route-head">

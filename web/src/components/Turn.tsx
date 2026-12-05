@@ -133,6 +133,20 @@ export function Turn({ turn, index, onAsk, busy, asked, firstRecorded }: TurnPro
           )
         )}
 
+        {turn.done && turn.bill && !turn.error && (
+          <nav className="next-steps" aria-label={`More about ${turn.bill.citation}`}>
+            <Link className="chip" to={`/bill/${turn.bill.id}`}>
+              See its route through Congress
+            </Link>
+            <Link className="chip" to={`/bill/${turn.bill.id}/changes`}>
+              Compare its texts
+            </Link>
+            <Link className="chip" to={`/bill/${turn.bill.id}/money`}>
+              Follow the money
+            </Link>
+          </nav>
+        )}
+
         {offers.length > 0 && (
           <div className="offer">
             {offers.map((o) => (

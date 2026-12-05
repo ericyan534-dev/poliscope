@@ -7,6 +7,7 @@ import { LINE_NAME, RouteMap } from '../components/RouteMap.tsx';
 import { Thread } from '../components/Thread.tsx';
 import { longDate, lowerFirst, memberLine, money, ordinal, plainVersion } from '../lib/format.ts';
 import { currentStation, routeOf, type Station } from '../lib/route.ts';
+import { rememberBill } from '../lib/recent.ts';
 
 type Load<T> = { state: 'loading' } | { state: 'ok'; data: T } | { state: 'error'; message: string };
 
@@ -70,6 +71,12 @@ const EXPLAIN: Record<Station['id'], string> = {
 export function BillPage() {
   const { id = '', tab = 'record' } = useParams();
   const bill = useLoad((s) => api.bill(id, s), [id]);
+  const loaded = bill.state === 'ok' ? bill.data : null;
+  useEffect(() => {
+    if (loaded) {
+      rememberBill({ id: loaded.id, citation: loaded.citation, congress: loaded.congress, title: loaded.title, status: loaded.status });
+    }
+  }, [loaded]);
 
   if (bill.state === 'loading') {
     return (
