@@ -165,11 +165,16 @@ export function buildGraph(deps: GraphDeps) {
     let sections: BillEvidence['sections'] = [];
     if (s.bill && s.focus.content && s.intent !== 'advice' && !s.focus.influence) {
       try {
-        const latest = await latestSections(s.bill);
-        if (latest) {
+        const bill = s.bill;
+        const find = async () => {
+          const latest = await latestSections(bill);
+          if (!latest) return [];
           const ranked = await rankSections(s.question, latest.sections, deps.embedder, 3);
-          sections = ranked.map((section) => ({ section, url: latest.url, label: latest.label }));
-        }
+          return ranked.map((section) => ({ section, url: latest.url, label: latest.label }));
+        };
+        // A very long bill must not hold up the answer; the summary and actions still carry it.
+        const timeout = new Promise<BillEvidence['sections']>((resolve) => setTimeout(() => resolve([]), 12_000));
+        sections = await Promise.race([find(), timeout]);
       } catch {
         // The summary and actions still answer most questions about a bill.
       }

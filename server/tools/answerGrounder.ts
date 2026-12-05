@@ -272,17 +272,18 @@ export async function rankSections(
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score)
     .map((x) => x.i);
+  // Embedding every section of a long bill is too slow on a small machine; the dense pass reranks keyword candidates.
+  const candidates = (bm25.length > 0 ? bm25 : sections.map((_, i) => i)).slice(0, 40);
   let dense: number[] = [];
   if (embedder) {
     const [q, ...vecs] = await embedder.embed(
-      [question, ...sections.map((s) => `${s.heading}. ${s.text.slice(0, 400)}`)],
+      [question, ...candidates.map((i) => `${sections[i]!.heading}. ${sections[i]!.text.slice(0, 400)}`)],
       'query',
     );
     if (q) {
       dense = vecs
-        .map((v, i) => ({ i, s: v.reduce((acc, x, d) => acc + x * q[d]!, 0) }))
+        .map((v, k) => ({ i: candidates[k]!, s: v.reduce((acc, x, d) => acc + x * q[d]!, 0) }))
         .sort((a, b) => b.s - a.s)
-        .slice(0, 30)
         .map((x) => x.i);
     }
   }
