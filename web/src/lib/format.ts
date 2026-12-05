@@ -61,3 +61,8 @@ const PLAIN: Record<string, string> = {
 export function plainVersion(code: string, official: string): string {
   return PLAIN[code] ?? official;
 }
+
+/** Lowercases only the first letter, so "As passed by the House" reads "as passed by the House" mid-sentence. */
+export function lowerFirst(s: string): string {
+  return s.charAt(0).toLowerCase() + s.slice(1);
+}

@@ -1,5 +1,19 @@
 # PoliScope design system
 
+## Direction contract
+
+- **THESIS**: a bill's history is a route, so every bill is drawn as a Boston transit line; it refuses the action
+  table, the chat bubble and the card dashboard.
+- **OWN-WORLD**: cool map-paper ground, white panels, charcoal signage bands; House green, Senate blue, President red
+  used only for chambers, amber only for lobbying, greys only for campaign money; thick lines with white-cored stops,
+  black-ringed pills at transfers, letter roundels for lines; Atkinson Hyperlegible Next for wayfinding, TeX Gyre
+  Schola for the record, sources cited in Bluebook form.
+- **STORY**: the visitor sees one real bill travel from the House to law, opens any stop, asks a question, reads a
+  cited answer, compares two texts, and follows the money, with a plain next step at every turn.
+- **FIRST VIEWPORT**: a short sign ("Built in Boston, at HackHarvard"), the headline and the ask field side by side,
+  then the Inflation Reduction Act's real eight-stop route at full width, each stop a link into the bill.
+- **FORM**: transit line map (direction 1 of 3 weighed: transit line, slip opinion, Freedom Trail).
+
 ## Direction
 
 A bill's path through Congress is drawn as a Boston transit line, and the record is set like the law.

@@ -55,13 +55,15 @@ function Sankey({
     const layout = sankey<NodeExtra, LinkExtra>()
       .nodeId((n) => n.name)
       .nodeWidth(12)
+      // Keep the order given: sources in a fixed order, the sponsor first, then members by receipts.
+      .nodeSort(() => 0)
       .nodePadding(24)
       .extent([
         [labelRoom, 8],
         [width - labelRoom, height - 8],
       ]);
     const graph = layout({
-      nodes: names.map((name) => ({ name, side: leftNames.has(name) ? 'left' : 'right' })),
+      nodes: names.map((name) => ({ name, side: leftNames.has(name) ? 'left' : 'right' as const })) as NodeExtra[],
       links: data.map((d) => ({ source: d.from, target: d.to, value: d.value, colour: colourOf(d) })),
     });
     content = (
@@ -120,12 +122,13 @@ function Bars({ items, colour }: { items: { label: string; value: number }[]; co
   );
 }
 
+// Campaign money keeps to the grey family; amber is reserved for lobbying and the line colours for chambers.
 const SOURCE_COLOUR: Record<string, string> = {
   Individuals: '#4f585e',
-  'PACs and committees': '#ed8b00',
-  'Party committees': '#003da5',
-  'The candidate': '#00843d',
-  'Transfers and other receipts': '#b8bec7',
+  'PACs and committees': '#2c3238',
+  'Party committees': '#8a939b',
+  'The candidate': '#a7afb6',
+  'Transfers and other receipts': '#c6ccd3',
 };
 
 export function MoneyFlow({ report, citation }: { report: InfluenceReport; citation: string }) {
@@ -138,8 +141,13 @@ export function MoneyFlow({ report, citation }: { report: InfluenceReport; citat
   const lobby: FlowDatum[] = top.map((c) => ({ from: c.client, to: citation, value: c.total }));
   if (rest.length > 0) lobby.push({ from: `${rest.length} more clients`, to: citation, value: rest.reduce((n, c) => n + c.total, 0) });
 
-  const members = report.finance.rows.filter((r) => (r.receipts ?? 0) > 0).slice(0, 6);
-  const campaign: FlowDatum[] = [];
+  const funded = report.finance.rows.filter((r) => (r.receipts ?? 0) > 0);
+  const members = [
+    ...funded.filter((r) => r.role === 'Sponsor'),
+    ...funded.filter((r) => r.role !== 'Sponsor').sort((a, b) => (b.receipts ?? 0) - (a.receipts ?? 0)),
+  ].slice(0, 6);
+  const SOURCES = ['Individuals', 'PACs and committees', 'Party committees', 'The candidate', 'Transfers and other receipts'];
+  const unsorted: FlowDatum[] = [];
   for (const m of members) {
     const label = `${m.member.name}${m.role === 'Sponsor' ? ' (sponsor)' : ''}`;
     const parts: [string, number | null][] = [
@@ -148,11 +156,16 @@ export function MoneyFlow({ report, citation }: { report: InfluenceReport; citat
       ['Party committees', m.party],
       ['The candidate', m.self],
     ];
-    for (const [source, v] of parts) if (v && v > 0) campaign.push({ from: source, to: label, value: v });
+    for (const [source, v] of parts) if (v && v > 0) unsorted.push({ from: source, to: label, value: v });
     // Transfers from other committees and loans make up the rest of total receipts.
     const other = (m.receipts ?? 0) - parts.reduce((n, [, v]) => n + (v ?? 0), 0);
-    if (other > 1) campaign.push({ from: 'Transfers and other receipts', to: label, value: other });
+    if (other > 1) unsorted.push({ from: 'Transfers and other receipts', to: label, value: other });
   }
+  // Nodes are created in first-seen order: list one link per source first, in the fixed source order.
+  const campaign: FlowDatum[] = [
+    ...SOURCES.flatMap((src) => unsorted.filter((d) => d.from === src).slice(0, 1)),
+    ...unsorted.filter((d) => !SOURCES.flatMap((src) => unsorted.filter((x) => x.from === src).slice(0, 1)).includes(d)),
+  ];
 
   return (
     <div ref={wrapRef}>

@@ -3,9 +3,9 @@ import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-ro
 import type { BillDetail, ChangedSection, InfluenceReport, SectionDiff, VersionChange } from '../../../shared/types.ts';
 import { api, ApiError } from '../api.ts';
 import { MoneyFlow } from '../components/MoneyFlow.tsx';
-import { RouteMap } from '../components/RouteMap.tsx';
+import { LINE_NAME, RouteMap } from '../components/RouteMap.tsx';
 import { Thread } from '../components/Thread.tsx';
-import { longDate, memberLine, money, ordinal, plainVersion } from '../lib/format.ts';
+import { longDate, lowerFirst, memberLine, money, ordinal, plainVersion } from '../lib/format.ts';
 import { currentStation, routeOf, type Station } from '../lib/route.ts';
 
 type Load<T> = { state: 'loading' } | { state: 'ok'; data: T } | { state: 'error'; message: string };
@@ -94,6 +94,9 @@ export function BillPage() {
           {b.citation} · {ordinal(b.congress)} Congress
         </p>
         <h1>{b.title}</h1>
+        <p className="bluebook">
+          {b.citation}, {ordinal(b.congress)} Cong. ({b.introduced.slice(0, 4)}){b.law ? `, enacted as Pub. L. No. ${b.law}` : ''}.
+        </p>
         <ul className="bill-meta">
           <li>
             Sponsor <strong className="nowrap">{memberLine(b.sponsor)}</strong>
@@ -131,9 +134,11 @@ export function BillPage() {
 
 function Route({ bill }: { bill: BillDetail }) {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const route = useMemo(() => routeOf(bill), [bill]);
   const here = currentStation(route);
-  const [selected, setSelected] = useState<Station['id']>(here.id);
+  const asked = route.find((s) => s.id === params.get('stop'))?.id;
+  const [selected, setSelected] = useState<Station['id']>(asked ?? here.id);
   const st = route.find((s) => s.id === selected) ?? here;
   const allTexts = route.flatMap((s) => s.versions);
 
@@ -147,7 +152,14 @@ function Route({ bill }: { bill: BillDetail }) {
         </p>
       </div>
       <RouteMap
-        stops={route.map((s) => ({ id: s.id, label: s.label, line: s.line, reached: s.reached, date: s.date, texts: s.versions.length }))}
+        stops={route.map((s) => ({
+          id: s.id,
+          label: s.label,
+          line: s.line,
+          reached: s.reached,
+          date: s.date,
+          texts: s.versions.map((v) => ({ code: v.code, label: v.label })),
+        }))}
         selected={st.id}
         current={here.id}
         onSelect={(sid) => setSelected(sid as Station['id'])}
@@ -155,7 +167,12 @@ function Route({ bill }: { bill: BillDetail }) {
       />
       <div className="station-panel" aria-live="polite">
         <div>
-          <h3>{st.label}</h3>
+          <h3 className="station-sign">
+            <span className={`roundel r-${st.line}`} aria-hidden="true">
+              {LINE_NAME[st.line][0]}
+            </span>
+            {st.label}
+          </h3>
           <p className="explain">
             {st.reached
               ? EXPLAIN[st.id]
@@ -169,7 +186,7 @@ function Route({ bill }: { bill: BillDetail }) {
                 return (
                   <span key={v.code} className="station-versions">
                     <a className="chip" href={v.url} target="_blank" rel="noreferrer">
-                      Read the text {plainVersion(v.code, v.label).toLowerCase()}
+                      Read the text {lowerFirst(plainVersion(v.code, v.label))}
                     </a>
                     {prev && (
                       <button
@@ -227,7 +244,15 @@ function Record({ bill: b }: { bill: BillDetail }) {
         <h2>What the bill does</h2>
         <div className="law-text">
           {b.summary ? (
-            shownParas.map((p, i) => <p key={i}>{p}</p>)
+            shownParas.map((p, i) =>
+              isHeading(p) ? (
+                <p key={i} className="law-head">
+                  {recordVoice(p)}
+                </p>
+              ) : (
+                <p key={i}>{recordVoice(p)}</p>
+              ),
+            )
           ) : (
             <p>The Congressional Research Service has yet to publish a summary of this bill.</p>
           )}
@@ -300,7 +325,7 @@ function Changes({ bill }: { bill: BillDetail }) {
         </p>
         {bill.versions[0] && (
           <a className="chip" href={bill.versions[0].url} target="_blank" rel="noreferrer">
-            Read the text {plainVersion(bill.versions[0].code, bill.versions[0].label).toLowerCase()}
+            Read the text {lowerFirst(plainVersion(bill.versions[0].code, bill.versions[0].label))}
           </a>
         )}
       </section>
@@ -317,7 +342,7 @@ function Changes({ bill }: { bill: BillDetail }) {
   const option = (v: BillDetail['versions'][number]) => (
     <option key={v.code} value={v.code}>
       {plainVersion(v.code, v.label)}
-      {v.date ? `, ${longDate(v.date)}` : ''} ({v.label})
+      {v.date ? `, ${longDate(v.date)}` : ''}
     </option>
   );
 
@@ -377,7 +402,7 @@ function Comparison({ bill, from, to }: { bill: BillDetail; from: string; to: st
   return (
     <>
       <p className="change-sentence">
-        From the text {plainVersion(c.from, c.fromLabel).toLowerCase()} to the text {plainVersion(c.to, c.toLabel).toLowerCase()},{' '}
+        From the text {lowerFirst(plainVersion(c.from, c.fromLabel))} to the text {lowerFirst(plainVersion(c.to, c.toLabel))},{' '}
         {c.counts.added} sections were added, {c.counts.removed} removed and {c.counts.changed} rewritten;{' '}
         {c.counts.unchanged} stayed the same.
       </p>
@@ -482,6 +507,24 @@ function breakAtEnumerators(text: string): string {
   return text.replace(/ (?=\((?:[a-z]{1,4}|[0-9]{1,3}|[A-Z]{1,3})\) )/g, '\n');
 }
 
+/** A long unchanged run, shortened to its edges with a control that shows the rest. */
+function Unchanged({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const words = text.split(/\s+/).filter(Boolean);
+  if (open || words.length <= 70) return <span>{breakAtEnumerators(text)}</span>;
+  const head = words.slice(0, 25).join(' ');
+  const tail = words.slice(-25).join(' ');
+  return (
+    <span>
+      {breakAtEnumerators(head)}{' '}
+      <button type="button" className="skip-run" onClick={() => setOpen(true)}>
+        Show {(words.length - 50).toLocaleString('en-US')} unchanged words
+      </button>{' '}
+      {breakAtEnumerators(tail)}{' '}
+    </span>
+  );
+}
+
 function DiffView({ billId, from, to, sectionKey }: { billId: string; from: string; to: string; sectionKey: string }) {
   const d = useLoad((s) => api.diff(billId, from, to, sectionKey, s), [billId, from, to, sectionKey]);
   const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 720px)').matches);
@@ -514,7 +557,7 @@ function DiffView({ billId, from, to, sectionKey }: { billId: string; from: stri
         <div className="diff-text" tabIndex={0}>
           {diff.ops.map((o, i) => {
             const t = breakAtEnumerators(o.text);
-            return o.op === 'eq' ? <span key={i}>{t}</span> : o.op === 'ins' ? <ins key={i}>{t}</ins> : <del key={i}>{t}</del>;
+            return o.op === 'eq' ? <Unchanged key={i} text={o.text} /> : o.op === 'ins' ? <ins key={i}>{t}</ins> : <del key={i}>{t}</del>;
           })}
         </div>
       ) : (
@@ -523,7 +566,7 @@ function DiffView({ billId, from, to, sectionKey }: { billId: string; from: stri
             <h4>Earlier text</h4>
             <div className="diff-text" tabIndex={0}>
               {left.map((o, i) =>
-                o.op === 'eq' ? <span key={i}>{breakAtEnumerators(o.text)}</span> : <del key={i}>{breakAtEnumerators(o.text)}</del>,
+                o.op === 'eq' ? <Unchanged key={i} text={o.text} /> : <del key={i}>{breakAtEnumerators(o.text)}</del>,
               )}
             </div>
           </div>
@@ -531,7 +574,7 @@ function DiffView({ billId, from, to, sectionKey }: { billId: string; from: stri
             <h4>Later text</h4>
             <div className="diff-text" tabIndex={0}>
               {right.map((o, i) =>
-                o.op === 'eq' ? <span key={i}>{breakAtEnumerators(o.text)}</span> : <ins key={i}>{breakAtEnumerators(o.text)}</ins>,
+                o.op === 'eq' ? <Unchanged key={i} text={o.text} /> : <ins key={i}>{breakAtEnumerators(o.text)}</ins>,
               )}
             </div>
           </div>
@@ -666,4 +709,19 @@ function Money({ bill }: { bill: BillDetail }) {
       </section>
     </div>
   );
+}
+
+/** CRS summaries carry headings such as "TITLE I--COMMITTEE ON FINANCE" and "(Sec. 10101)". */
+function isHeading(p: string): boolean {
+  return /^(TITLE|Subtitle|Part|Division|Chapter)\b/i.test(p) && p.length < 140;
+}
+
+/** Plain typography for the record: em dashes for GPO's double hyphens, sentence case for shouted headings. */
+function recordVoice(p: string): string {
+  const dashed = p.replace(/\s*--\s*/g, '—');
+  return dashed
+    .split('—')
+    .map((part) => (part === part.toUpperCase() && /[A-Z]{3}/.test(part) ? part.charAt(0) + part.slice(1).toLowerCase() : part))
+    .join('—')
+    .replace(/\b(Title|Part|Subtitle|Division) ([ivxlcdm]+)\b/gi, (_m, w: string, n: string) => `${w} ${n.toUpperCase()}`);
 }

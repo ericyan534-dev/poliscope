@@ -10,6 +10,9 @@ import { localEmbedder } from '../server/corpus/embed.ts';
 import { buildGraph, runGraph } from '../server/graph/graph.ts';
 import { setDiskCache } from '../server/lib/http.ts';
 import { geminiModel } from '../server/llm/gemini.ts';
+import { parseBillId } from '../server/lib/bills.ts';
+import { fetchBill } from '../server/sources/govinfo.ts';
+import { routeOf } from '../web/src/lib/route.ts';
 
 interface Plan {
   slug: string;
@@ -66,6 +69,19 @@ async function main(): Promise<void> {
     },
     maxOutputTokens: 600,
   });
+
+  // The home page draws one real bill's route without an API call.
+  const hero = await fetchBill(parseBillId('117-hr-5376')!);
+  const route = routeOf(hero).map((st) => ({
+    id: st.id,
+    label: st.label,
+    line: st.line,
+    reached: st.reached,
+    date: st.date,
+    texts: st.versions.map((v) => ({ code: v.code, label: v.label })),
+  }));
+  writeFileSync(join(out, 'route-117-hr-5376.json'), JSON.stringify({ billId: hero.id, citation: hero.citation, title: hero.title, law: hero.law, route }));
+  if (only === 'route') return;
 
   for (const plan of PLANS) {
     if (only && plan.slug !== only) continue;

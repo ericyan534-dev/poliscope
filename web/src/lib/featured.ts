@@ -4,7 +4,8 @@ export interface FeaturedEntry {
   question: string;
   shows: string;
   bill: string;
-  line: 'house' | 'senate' | 'pres';
+  /** Badge colour by meaning: the President's line for a bill that became law, amber for lobbying, plain for search. */
+  line: 'pres' | 'lobby' | 'plain';
   badge: string;
 }
 
@@ -22,7 +23,7 @@ export const FEATURED: FeaturedEntry[] = [
     question: 'Who lobbied on this bill, and who funds its sponsors?',
     shows: 'Lobbying reports that name H.R. 7521, the TikTok bill, and the money behind its sponsors.',
     bill: 'H.R. 7521',
-    line: 'house',
+    line: 'lobby',
     badge: 'B',
   },
   {
@@ -30,7 +31,7 @@ export const FEATURED: FeaturedEntry[] = [
     question: 'What bills in this Congress deal with insulin prices?',
     shows: 'Search by topic, ask whether a bill has moved, and see how PoliScope answers a request for advice.',
     bill: '119th Congress',
-    line: 'senate',
+    line: 'plain',
     badge: 'C',
   },
 ];

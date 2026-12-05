@@ -5,16 +5,15 @@ import { api } from '../api.ts';
 import { AskField } from '../components/AskField.tsx';
 import { RouteMap, type Stop } from '../components/RouteMap.tsx';
 import { FEATURED } from '../lib/featured.ts';
-import { ordinal } from '../lib/format.ts';
+import { longDate, ordinal } from '../lib/format.ts';
 
-const HOW_A_BILL_TRAVELS: Stop[] = [
-  { id: 'introduced', label: 'Introduced', line: 'house', reached: true },
-  { id: 'committee', label: 'Committee', line: 'house', reached: true },
-  { id: 'passed-origin', label: 'House vote', line: 'house', reached: true },
-  { id: 'other', label: 'Committee', line: 'senate', reached: true },
-  { id: 'passed-other', label: 'Senate vote', line: 'senate', reached: true },
-  { id: 'president', label: 'Signed', line: 'president', reached: true },
-];
+interface HeroRoute {
+  billId: string;
+  citation: string;
+  title: string;
+  law: string | null;
+  route: (Stop & { date: string | null })[];
+}
 
 const SOURCES = [
   ['GovInfo', 'Every bill’s status file and every published text, from the Government Publishing Office. PoliScope compares the texts section by section.'],
@@ -26,10 +25,14 @@ const SOURCES = [
 export function Home() {
   const navigate = useNavigate();
   const [status, setStatus] = useState<StatusReport | null>(null);
+  const [hero, setHero] = useState<HeroRoute | null>(null);
 
   useEffect(() => {
     const c = new AbortController();
     api.status(c.signal).then(setStatus, () => setStatus(null));
+    fetch('/featured/route-117-hr-5376.json', { signal: c.signal })
+      .then((r) => (r.ok ? (r.json() as Promise<HeroRoute>) : null))
+      .then(setHero, () => setHero(null));
     return () => c.abort();
   }, []);
 
@@ -37,46 +40,80 @@ export function Home() {
     <div className="wrap">
       <section className="hero">
         <div>
+          <p className="kicker">Built in Boston, at HackHarvard</p>
           <h1>Follow any federal bill from introduction to law.</h1>
           <p>
-            Ask about a bill by number, name or topic. PoliScope traces its route through Congress, what changed at
-            each stop, who lobbied on it and who funds its sponsors, and every sentence of its answer links to the
-            government record.
+            PoliScope draws a bill’s route through Congress, shows what changed at each stop and who lobbied on it, and
+            answers questions with a link to the record behind every sentence.
           </p>
-          <AskField
-            label="Where do you want to start?"
-            hint="A bill number, a bill’s name or a topic all work."
-            placeholder="What did the Senate change in the Inflation Reduction Act?"
-            busy={false}
-            onAsk={(q) => navigate(`/ask?q=${encodeURIComponent(q)}`)}
-          />
         </div>
-        <aside className="system" aria-labelledby="system-title">
-          <h2 id="system-title">How a bill travels</h2>
-          <p>Each bill page draws its own route on this map, with every published text as a stop.</p>
-          <RouteMap stops={HOW_A_BILL_TRAVELS} current="president" label="The stages a bill passes through" plain />
-        </aside>
+        <AskField
+          label="Ask about a bill"
+          hint="A number, a name or a topic all work."
+          placeholder="What did the Senate change in the Inflation Reduction Act?"
+          busy={false}
+          onAsk={(q) => navigate(`/ask?q=${encodeURIComponent(q)}`)}
+        />
+      </section>
+
+      <section className="route hero-route" aria-labelledby="hero-route-title">
+        <div className="route-head">
+          <h2 id="hero-route-title">
+            {hero ? `${hero.title}: its route through Congress` : 'How a bill travels through Congress'}
+          </h2>
+          <p>
+            {hero
+              ? `${hero.citation} took ${hero.route.length} stops to become Public Law ${hero.law}. Select a stop to open it.`
+              : 'Each bill page draws its own route, with every published text as a stop.'}
+          </p>
+        </div>
+        {hero ? (
+          <RouteMap
+            stops={hero.route}
+            current={hero.route.at(-1)?.id}
+            hrefOf={(id) => `/bill/${hero.billId}?stop=${id}`}
+            label={`Route of ${hero.citation} through Congress; each stop opens the bill at that stage`}
+          />
+        ) : (
+          <div className="skeleton" aria-hidden="true">
+            <span />
+            <span />
+          </div>
+        )}
+        {hero && (
+          <p className="route-foot">
+            Introduced {longDate(hero.route[0]?.date)} · signed {longDate(hero.route.at(-1)?.date)} ·{' '}
+            <Link to={`/bill/${hero.billId}/changes`}>Read what the Senate rewrote</Link>
+          </p>
+        )}
       </section>
 
       <section className="board" aria-labelledby="board-title">
         <h2 id="board-title">Three journeys to start with</h2>
         <p>These were recorded earlier, so they open at once.</p>
-        <ol>
+        <div className="board-table" role="table" aria-label="Recorded journeys">
+          <div className="board-head" role="row">
+            <span role="columnheader">Line</span>
+            <span role="columnheader">Journey</span>
+            <span role="columnheader">Bill</span>
+          </div>
           {FEATURED.map((f) => (
-            <li key={f.slug}>
-              <Link to={`/example/${f.slug}`}>
-                <span className="line-badge" style={{ background: `var(--${f.line})` }} aria-hidden="true">
+            <Link key={f.slug} to={`/example/${f.slug}`} className="board-row" role="row">
+              <span role="cell">
+                <span className={`line-badge b-${f.line}`} aria-hidden="true">
                   {f.badge}
                 </span>
-                <span>
-                  <span className="q">{f.question}</span>
-                  <span className="shows">{f.shows}</span>
-                </span>
-                <span className="go">{f.bill} →</span>
-              </Link>
-            </li>
+              </span>
+              <span role="cell">
+                <span className="q">{f.question}</span>
+                <span className="shows">{f.shows}</span>
+              </span>
+              <span role="cell" className="go">
+                {f.bill} →
+              </span>
+            </Link>
           ))}
-        </ol>
+        </div>
       </section>
 
       {status && (
