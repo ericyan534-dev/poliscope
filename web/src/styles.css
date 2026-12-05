@@ -1062,6 +1062,18 @@ table.ledger {
   max-width: var(--measure);
 }
 
+.narrow-only {
+  display: none;
+}
+@media (max-width: 640px) {
+  .narrow-only {
+    display: inline;
+  }
+  .wide-only {
+    display: none;
+  }
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -1101,6 +1113,20 @@ table.ledger {
   }
   .home-intro {
     grid-template-columns: minmax(0, 1fr);
+    padding: 28px 0 24px;
+  }
+  .ledger-card {
+    border-top: var(--rule-soft);
+  }
+  .ledger-card .label,
+  .ledger-card div:not(.total) {
+    display: none;
+  }
+  .section-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    margin-top: 40px;
   }
   .bill-head h1 {
     font-size: var(--t-24);

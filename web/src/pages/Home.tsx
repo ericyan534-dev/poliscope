@@ -58,7 +58,10 @@ export function Home() {
                 </div>
               ))}
               <div className="total">
-                <dt>Total</dt>
+                <dt>
+                  <span className="wide-only">Total</span>
+                  <span className="narrow-only">Bills on file, 117th to 119th Congress</span>
+                </dt>
                 <dd>{status.corpus.bills.toLocaleString('en-US')}</dd>
               </div>
               {status.corpus.builtAt && (
