@@ -19,7 +19,7 @@ interface HeroRoute {
 const SOURCES = [
   ['GovInfo', 'Every bill’s status file and every published text, from the Government Publishing Office. PoliScope compares the texts section by section.'],
   ['Congress.gov', 'Bill pages, action histories, committee reports and cosponsor lists that answers link to, and the latest action on bills in the current Congress.'],
-  ['House Clerk and Senate roll calls', 'How each member voted on a bill’s passage, read from each chamber’s own vote record, and every member’s passage votes since 2013 as compiled by Voteview.'],
+  ['House Clerk and Senate roll calls', 'How each member voted on a bill’s passage, read from each chamber’s own vote record, and every member’s passage votes since 2003 as compiled by Voteview.'],
   ['Senate lobbying disclosures', 'LD-2 activity reports at lda.gov since 1999, and the LD-203 contribution reports lobbyists file twice a year.'],
   ['Federal Election Commission', 'Campaign receipts of every member since 2014, and the PACs and committees that gave to each campaign.'],
   ['Federal Register', 'Rules and notices agencies published that cite a bill’s public law.'],
@@ -188,7 +188,7 @@ export function Home() {
             <dd>{status.corpus.bills.toLocaleString('en-US')}</dd>
           </div>
           <div>
-            <dt>Members who served since 2013</dt>
+            <dt>Members who served since 2003</dt>
             <dd>{status.corpus.members.toLocaleString('en-US')}</dd>
           </div>
           <div>

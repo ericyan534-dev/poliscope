@@ -55,7 +55,7 @@ export function MemberPage() {
             In Congress <strong>{p.servedSince ? `${p.servedSince} to ${p.servedUntil ?? 'today'}` : 'dates unrecorded'}</strong>
           </li>
           <li>
-            Bills sponsored since 2013 <strong>{p.sponsored.count}</strong>
+            Bills sponsored since 2003 <strong>{p.sponsored.count}</strong>
           </li>
         </ul>
         <div className="link-row">
@@ -104,11 +104,11 @@ function Sponsored({ p }: { p: MemberProfile }) {
     <section className="panel" aria-labelledby="sponsored-title">
       <h2 id="sponsored-title">Bills {p.name.split(' ').at(-1)} sponsored</h2>
       {s.count === 0 ? (
-        <p className="law-text">PoliScope’s index, from the 113th Congress on, holds no bill this member sponsored.</p>
+        <p className="law-text">PoliScope’s index, from the 108th Congress on, holds no bill this member sponsored.</p>
       ) : (
         <>
           <p className="change-sentence">
-            {s.count} bills and resolutions since the 113th Congress; {s.passed} passed at least one chamber and {s.laws}{' '}
+            {s.count} bills and resolutions since the 108th Congress; {s.passed} passed at least one chamber and {s.laws}{' '}
             became law.
           </p>
           <div className="filters" role="group" aria-label="Kind of measure">
@@ -213,11 +213,11 @@ function VotesCast({ p }: { p: MemberProfile }) {
       ) : !r.data.available ? (
         <p className="law-text">The roll-call index is still being built.</p>
       ) : r.data.counts.all === 0 ? (
-        <p className="law-text">This member cast no recorded vote on a measure’s passage from the 113th Congress on.</p>
+        <p className="law-text">This member cast no recorded vote on a measure’s passage from the 108th Congress on.</p>
       ) : (
         <>
           <p className="change-sentence">
-            {r.data.counts.all.toLocaleString('en-US')} recorded votes on passing a bill or resolution since 2013:{' '}
+            {r.data.counts.all.toLocaleString('en-US')} recorded votes on passing a bill or resolution since 2003:{' '}
             {r.data.counts.yea.toLocaleString('en-US')} yea, {r.data.counts.nay.toLocaleString('en-US')} nay
             {r.data.counts.present ? `, ${r.data.counts.present} present` : ''}, and {r.data.counts.missed.toLocaleString('en-US')}{' '}
             not voting ({((r.data.counts.missed / r.data.counts.all) * 100).toFixed(1)} percent).

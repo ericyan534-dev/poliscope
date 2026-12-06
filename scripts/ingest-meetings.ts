@@ -47,7 +47,7 @@ async function get(url: string): Promise<unknown> {
     try {
       res = await fetch(url, {
         headers: { 'x-api-key': key!, 'user-agent': 'PoliScope ingest', accept: 'application/json' },
-        signal: AbortSignal.timeout(60_000),
+        signal: AbortSignal.timeout(90_000),
       });
     } catch {
       // A request that hangs or drops is tried again.

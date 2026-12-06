@@ -24,7 +24,7 @@ export function MembersPage() {
           page lists the bills they sponsored, how they voted, their committees and the money behind their campaigns.
         </p>
         <AddressLookup />
-        <p className="or-line">Or look up a state or any member since 2013 by name</p>
+        <p className="or-line">Or look up a state or any member since 2003 by name</p>
         <FindForm key={q} id="member-q" label="State or name" placeholder="Massachusetts, or a name such as Warren" initial={q} onFind={(v) => setParams({ q: v })}>
           <datalist id="member-q-list">
             {Object.values(STATES).map((s) => (
@@ -144,7 +144,7 @@ function Results({ q }: { q: string }) {
     return (
       <section className="panel">
         <h2>No member matches “{q}”</h2>
-        <p className="law-text">PoliScope knows the members who have served since the 113th Congress, in 2013. Try a last name or a state.</p>
+        <p className="law-text">PoliScope knows the members who have served since the 108th Congress, in 2003. Try a last name or a state.</p>
       </section>
     );
   }

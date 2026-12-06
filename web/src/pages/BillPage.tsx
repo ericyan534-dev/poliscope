@@ -512,7 +512,7 @@ function Related({ bill: b }: { bill: BillDetail }) {
     Math.min(3, ...r.relationships.map((x) => (RELATION_ORDER.includes(x) ? RELATION_ORDER.indexOf(x) : 3)));
   const sorted = [...list].sort((x, y) => rank(x) - rank(y) || y.latestAction.date.localeCompare(x.latestAction.date));
   const shown = all ? sorted : sorted.slice(0, 6);
-  const inIndex = (r: (typeof list)[number]) => r.congress >= 113;
+  const inIndex = (r: (typeof list)[number]) => r.congress >= 108;
   return (
     <section className="panel" aria-labelledby="related-title">
       <h2 id="related-title">Related bills ({list.length})</h2>

@@ -43,7 +43,7 @@ async function get(url: string): Promise<unknown> {
     try {
       res = await fetch(url, {
         headers: { 'x-api-key': key!, 'user-agent': 'PoliScope ingest', accept: 'application/json' },
-        signal: AbortSignal.timeout(60_000),
+        signal: AbortSignal.timeout(90_000),
       });
     } catch {
       // A request that hangs or drops is tried again.
@@ -112,7 +112,7 @@ async function main(): Promise<void> {
       const d = (await get(`https://api.congress.gov/v3/crsreport/${r.id}?format=json`)) as { CRSReport: Detail } | null;
       if (d?.CRSReport) writeFileSync(join(dir, `${r.id}.json`), JSON.stringify(d.CRSReport));
       done += 1;
-      if (done % 500 === 0) log(`fetched ${done}`);
+      if (done % 200 === 0) log(`fetched ${done}`);
     }
   });
   await Promise.all(workers);

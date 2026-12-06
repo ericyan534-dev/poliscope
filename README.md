@@ -8,11 +8,12 @@ it and what its sponsors raised, with each claim linked to GovInfo, Congress.gov
 the FEC.
 
 **Try it at [poliscope.liqianyan.com](https://poliscope.liqianyan.com).** No account; it covers every bill and
-resolution of the 117th, 118th and 119th Congresses, 57,488 in all.
+resolution from the 108th to the 119th Congress (2003 to today), 174,090 in all, with every member's votes on passing
+them, lobbying reports from 1999 and campaign money from 2004.
 
 [![Live app](https://img.shields.io/badge/live-poliscope.liqianyan.com-003da5)](https://poliscope.liqianyan.com)
 [![ci](https://github.com/ericyan534-dev/poliscope/actions/workflows/ci.yml/badge.svg?branch=v1)](https://github.com/ericyan534-dev/poliscope/actions/workflows/ci.yml)
-[![Congresses](https://img.shields.io/badge/Congress-117th%E2%80%93119th-00843d)](https://poliscope.liqianyan.com/about)
+[![Congresses](https://img.shields.io/badge/Congress-108th%E2%80%93119th-00843d)](https://poliscope.liqianyan.com/about)
 [![License: MIT](https://img.shields.io/badge/license-MIT-49515d)](LICENSE)
 
 ## Ask it something

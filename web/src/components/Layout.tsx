@@ -43,8 +43,8 @@ export function Layout({ children }: { children: ReactNode }) {
       <footer className="foot">
         <div className="foot-row">
           <span>
-            Bills of the 113th to 119th Congress (2013 to today) from GovInfo and Congress.gov; roll calls from the House
-            Clerk and the Senate; lobbying reports from 1999 at lda.gov; campaign money for 2014 to 2026 from the FEC; rules
+            Bills of the 108th to 119th Congress (2003 to today) from GovInfo and Congress.gov; roll calls from the House
+            Clerk and the Senate; lobbying reports from 1999 at lda.gov; campaign money for 2004 to 2026 from the FEC; rules
             from the Federal Register. Built in Boston.
           </span>
           <a href="https://liqianyan.com">by Liqian (Eric) Yan · liqianyan.com</a>
