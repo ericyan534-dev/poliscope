@@ -2,7 +2,7 @@
 // is spent, when a written answer fails validation, and for the descriptive offer after a declined request.
 import type { BillSummary } from '../../shared/types.ts';
 import { ordinal } from '../lib/bills.ts';
-import { keyActions, longDate, money, type BillEvidence, type Focus, type PassageIndex } from './answerGrounder.ts';
+import { byReports, keyActions, longDate, money, type BillEvidence, type Focus, type PassageIndex } from './answerGrounder.ts';
 
 const c = (...ns: (number | null | undefined)[]) =>
   ns
@@ -80,11 +80,13 @@ export function recordBillAnswer(e: BillEvidence, idx: PassageIndex, focus: Focu
       out.push(`The Senate lobbying database holds no report from ${l.years.join(' or ')} whose issue descriptions name ${b.citation} ${c(idx.ids.lobbying[0])}.`);
     } else {
       out.push(
-        `${l.filingCount} lobbying reports filed in ${l.years.join(' and ')} name ${b.citation}, on behalf of ${l.clients.length} clients ${c(...idx.ids.lobbying.slice(0, 2))}.`,
+        `${l.filingCount} lobbying reports filed in ${l.years.join(' and ')} name ${b.citation}, on behalf of ${l.clients.length} clients ${c(idx.ids.lobbyingTotal ?? idx.ids.lobbying[0])}.`,
       );
-      const top = l.clients.slice(0, 3);
+      const top = byReports(l.clients).slice(0, 3);
       out.push(
-        `The largest amounts reported on those filings came from ${top.map((x, i) => `${x.client} (${money(x.total)}) ${c(idx.ids.lobbying[i])}`).join(', ')}; each figure covers every issue on its filings.`,
+        `The clients named on the most reports are ${top
+          .map((x, i) => `${x.client} (${x.filings.length} ${x.filings.length === 1 ? 'report' : 'reports'}) ${c(idx.ids.lobbying[i])}`)
+          .join(', ')}.`,
       );
     }
     const rows = e.influence.finance.rows.filter((r) => r.receipts !== null);

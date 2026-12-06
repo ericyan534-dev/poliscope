@@ -77,8 +77,8 @@ export async function financeFor(
     if (live && liveCalls < live.maxCalls) {
       liveCalls += 1;
       try {
-        const url = `https://api.open.fec.gov/v1/candidate/${candId}/totals/?cycle=${rowCycle}&api_key=${encodeURIComponent(live.apiKey)}`;
-        const data = await getJson(url, Totals, { ttlMs: 24 * 3600_000, timeoutMs: 8000, retries: 0 });
+        const url = `https://api.open.fec.gov/v1/candidate/${candId}/totals/?cycle=${rowCycle}`;
+        const data = await getJson(url, Totals, { ttlMs: 24 * 3600_000, timeoutMs: 8000, retries: 0, headers: { 'x-api-key': live.apiKey } });
         const t = data.results.find((r) => r.cycle === rowCycle);
         if (t) {
           rows.push({

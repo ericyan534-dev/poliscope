@@ -80,7 +80,7 @@ type S = typeof State.State;
 export function focusOf(question: string): Focus {
   return {
     versions: /chang|version|differ|amend|rewr|replac|between the (house|senate)|house and (the )?senate|senate and (the )?house|text/i.test(question),
-    influence: /lobby|fund|donor|money|financ|contribut|\bpacs?\b|campaign|paid|spend|raise/i.test(question),
+    influence: /lobb(y|ied|ies|ying|yist)|who funds|funded by|funders?\b|donor|money|financ|contribut|\bpacs?\b|campaign|paid|raise/i.test(question),
     status: /pass|status|vote|sign|law\b|where is|happen|chamber|stage|progress|veto/i.test(question),
     content: /what does|what would|provision|section|require|say|cover|do\b|does it|insulin|tax|price|cost/i.test(question),
   };
@@ -165,11 +165,16 @@ export function buildGraph(deps: GraphDeps) {
     let sections: BillEvidence['sections'] = [];
     if (s.bill && s.focus.content && s.intent !== 'advice' && !s.focus.influence) {
       try {
-        const latest = await latestSections(s.bill);
-        if (latest) {
+        const bill = s.bill;
+        const find = async () => {
+          const latest = await latestSections(bill);
+          if (!latest) return [];
           const ranked = await rankSections(s.question, latest.sections, deps.embedder, 3);
-          sections = ranked.map((section) => ({ section, url: latest.url, label: latest.label }));
-        }
+          return ranked.map((section) => ({ section, url: latest.url, label: latest.label }));
+        };
+        // A very long bill must not hold up the answer; the summary and actions still carry it.
+        const timeout = new Promise<BillEvidence['sections']>((resolve) => setTimeout(() => resolve([]), 12_000));
+        sections = await Promise.race([find(), timeout]);
       } catch {
         // The summary and actions still answer most questions about a bill.
       }
@@ -306,7 +311,7 @@ export function buildGraph(deps: GraphDeps) {
     }
     const verdict = gate.verdict();
     step(config, 'compose', 'done');
-    if (verdict === 'ok') return { answer: { text: gate.text(), mode: 'model' } };
+    if (verdict === 'ok') return { answer: { text: completeAnswer(gate.text(), s, evidence), mode: 'model' } };
     const why =
       verdict === 'advice'
         ? 'The written answer strayed into opinion, so PoliScope replaced it with one assembled directly from the record.'
@@ -316,12 +321,12 @@ export function buildGraph(deps: GraphDeps) {
 
   const verify = async (s: S, config: LangGraphRunnableConfig): Promise<Partial<S>> => {
     step(config, 'verify', 'start');
-    const byN = new Map(s.passages.map((p) => [p.n, p]));
     const answer = s.answer ?? { text: '', mode: 'record' as const };
-    // Last line of defence: any marker without a passage is removed before the answer leaves the server.
-    const text = answer.text.replace(/\[(\d+)\]/g, (m, n: string) => (byN.has(Number(n)) ? m : ''));
-    const used = Array.from(new Set(Array.from(text.matchAll(/\[(\d+)\]/g), (m) => Number(m[1])))).sort((a, b) => a - b);
-    const citations: Citation[] = used.map((n) => ({ n, label: byN.get(n)!.label, url: byN.get(n)!.url }));
+    const { text, passages } = renumber(answer.text, s.passages);
+    if (passages.length > 0) emit(config, { type: 'passages', passages });
+    const citations: Citation[] = passages
+      .filter((p) => text.includes(`[${p.n}]`))
+      .map((p) => ({ n: p.n, label: p.label, url: p.url }));
     const note = [answer.note, ...(s.problems ?? [])].filter(Boolean).join(' ');
     emit(config, { type: 'answer', text, citations, mode: answer.mode, ...(note ? { note } : {}) });
     step(config, 'verify', 'done', `${citations.length} sources`);
@@ -372,6 +377,27 @@ function hasBillHint(s: S): boolean {
 
 export type PoliGraph = ReturnType<typeof buildGraph>;
 
+/**
+ * Renumbers sources in order of first citation (1, 2, 3 ...), puts the uncited ones after them, and rewrites the
+ * marks to match. Any mark without a passage is dropped: the last line of defence before the answer leaves.
+ */
+export function renumber(text: string, passages: Passage[]): { text: string; passages: Passage[] } {
+  const byN = new Map(passages.map((p) => [p.n, p]));
+  const order: number[] = [];
+  for (const m of text.matchAll(/\[(\d+)\]/g)) {
+    const n = Number(m[1]);
+    if (byN.has(n) && !order.includes(n)) order.push(n);
+  }
+  const rest = passages.map((p) => p.n).filter((n) => !order.includes(n));
+  const map = new Map([...order, ...rest].map((old, i) => [old, i + 1]));
+  return {
+    text: text
+      .replace(/\[(\d+)\]/g, (_m, n: string) => (map.has(Number(n)) ? `[${map.get(Number(n))}]` : ''))
+      .replace(/[ \t]+([.,;])/g, '$1'),
+    passages: [...order, ...rest].map((old) => ({ ...byN.get(old)!, n: map.get(old)! })),
+  };
+}
+
 export async function* runGraph(
   graph: PoliGraph,
   question: string,
@@ -380,4 +406,16 @@ export async function* runGraph(
 ): AsyncGenerator<AskEvent> {
   const stream = await graph.stream({ question, context }, { streamMode: 'custom', signal });
   for await (const event of stream) yield event as AskEvent;
+}
+
+/**
+ * A written answer to a question that asks about lobbying or money must say what that record shows. When it cites
+ * none of the lobbying or finance passages, the record's own sentences on them are added as a closing paragraph.
+ */
+export function completeAnswer(text: string, s: Pick<S, 'focus' | 'index'>, evidence: BillEvidence | null): string {
+  if (!s.focus.influence || !s.index || !evidence?.influence) return text;
+  const ids = [...s.index.ids.lobbying, ...s.index.ids.finance];
+  if (ids.length === 0 || ids.some((n) => text.includes(`[${n}]`))) return text;
+  const money = recordBillAnswer(evidence, s.index, { influence: true, versions: false, status: false, content: false }).trim();
+  return money ? `${text.trim()}\n\n${money}` : text;
 }

@@ -3,121 +3,180 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { StatusReport } from '../../../shared/types.ts';
 import { api } from '../api.ts';
 import { AskField } from '../components/AskField.tsx';
+import { type Stop } from '../components/RouteMap.tsx';
 import { FEATURED } from '../lib/featured.ts';
-import { ordinal } from '../lib/format.ts';
+import { longDate, ordinal } from '../lib/format.ts';
+import { clearRecent, readRecent, type RecentBill } from '../lib/recent.ts';
+
+interface HeroRoute {
+  billId: string;
+  citation: string;
+  title: string;
+  law: string | null;
+  route: (Stop & { date: string | null })[];
+}
 
 const SOURCES = [
-  {
-    name: 'GovInfo',
-    what: 'Every bill’s status file and every published text version, from the Government Publishing Office. PoliScope compares the versions section by section.',
-  },
-  {
-    name: 'Congress.gov',
-    what: 'Bill pages, action histories and cosponsor lists that each answer links to, plus the latest action on bills in the current Congress.',
-  },
-  {
-    name: 'Senate lobbying disclosures',
-    what: 'Quarterly reports filed under the Lobbying Disclosure Act, searched at lda.gov for filings whose issue descriptions name the bill.',
-  },
-  {
-    name: 'Federal Election Commission',
-    what: 'Campaign receipts for the sponsor and cosponsors in the bill’s election cycle, from OpenFEC and the FEC’s candidate summary files.',
-  },
-];
+  ['GovInfo', 'Every bill’s status file and every published text, from the Government Publishing Office. PoliScope compares the texts section by section.'],
+  ['Congress.gov', 'Bill pages, action histories, committee reports and cosponsor lists that answers link to, and the latest action on bills in the current Congress.'],
+  ['House Clerk and Senate roll calls', 'How each member voted on a bill’s passage, read from each chamber’s own vote record, and every member’s passage votes since 2003 as compiled by Voteview.'],
+  ['Senate lobbying disclosures', 'LD-2 activity reports at lda.gov since 1999, and the LD-203 contribution reports lobbyists file twice a year.'],
+  ['Federal Election Commission', 'Campaign receipts of every member since 2014, and the PACs and committees that gave to each campaign.'],
+  ['Federal Register', 'Rules and notices agencies published that cite a bill’s public law.'],
+  ['Congressional Budget Office', 'Cost estimates for bills, as listed in each bill’s status file.'],
+  ['congress-legislators', 'Members’ terms, ids and current committee seats, kept by the unitedstates project.'],
+] as const;
 
 export function Home() {
   const navigate = useNavigate();
   const [status, setStatus] = useState<StatusReport | null>(null);
+  const [hero, setHero] = useState<HeroRoute | null>(null);
+  const [recent, setRecent] = useState<RecentBill[]>(() => readRecent());
 
   useEffect(() => {
     const c = new AbortController();
     api.status(c.signal).then(setStatus, () => setStatus(null));
+    fetch('/featured/route-117-hr-5376.json', { signal: c.signal })
+      .then((r) => (r.ok ? (r.json() as Promise<HeroRoute>) : null))
+      .then(setHero, () => setHero(null));
     return () => c.abort();
   }, []);
 
   return (
     <div className="wrap">
-      <section className="home-intro">
-        <div className="lede">
-          <h1>Questions about federal bills, answered from the public record.</h1>
-          <p>
-            Name a bill or describe a topic. PoliScope reads the bill’s versions, votes, lobbying reports and campaign
-            filings, then writes an answer in which every line cites the government document behind it.
-          </p>
+      <section className="hero question-entry">
+        <div>
+          <h1>What happened<br />to the bill?</h1>
+          <p>Trace a federal bill through Congress. Read the text, compare versions and see who voted for it.</p>
         </div>
-        <aside className="ledger-card" aria-label="What the index holds">
-          <p className="label">
-            <span>Bills and resolutions on file</span>
-          </p>
-          {status ? (
-            <dl>
-              {status.corpus.byCongress.map((c) => (
-                <div key={c.congress}>
-                  <dt>{ordinal(c.congress)} Congress</dt>
-                  <dd>{c.bills.toLocaleString('en-US')}</dd>
-                </div>
-              ))}
-              <div className="total">
-                <dt>
-                  <span className="wide-only">Total</span>
-                  <span className="narrow-only">Bills on file, 117th to 119th Congress</span>
-                </dt>
-                <dd>{status.corpus.bills.toLocaleString('en-US')}</dd>
-              </div>
-              {status.corpus.builtAt && (
-                <div>
-                  <dt>Index built from GovInfo</dt>
-                  <dd>{status.corpus.builtAt.slice(0, 10)}</dd>
-                </div>
-              )}
-            </dl>
-          ) : (
-            <p className="coverage">Every bill and resolution from the 117th Congress to today.</p>
-          )}
-        </aside>
+        <AskField
+          label="Bill number, name or question"
+          placeholder="What changed in H.R. 5376?"
+          busy={false}
+          // The question travels in page state, never in the address, so no page-view count can carry it.
+          onAsk={(q) => navigate('/ask', { state: { q } })}
+        />
       </section>
 
-      <AskField
-        no="01"
-        label="Your question"
-        hint="A bill number, a bill’s name, or a topic"
-        placeholder="What did the Senate change in H.R. 5376?"
-        busy={false}
-        autoFocus={false}
-        onAsk={(q) => navigate(`/ask?q=${encodeURIComponent(q)}`)}
-      />
-
-      <div className="section-head">
-        <h2>Filed examples</h2>
-        <span className="aside">Recorded runs; they open instantly</span>
-      </div>
-      <ul className="schedule examples">
-        {FEATURED.map((f, i) => (
-          <li key={f.slug}>
-            <Link className="row-link" to={`/example/${f.slug}`}>
-              <span className="row-no">{String(i + 2).padStart(2, '0')}</span>
-              <span className="q">{f.question}</span>
-              <span className="shows">{f.shows}</span>
-              <span className="row-end typed">{f.bill}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-
-      <div className="section-head">
-        <h2>Where the answers come from</h2>
-        <Link className="aside" to="/about">
-          How answers are checked
-        </Link>
-      </div>
-      <div className="sources-grid">
-        {SOURCES.map((s) => (
-          <div key={s.name}>
-            <h3>{s.name}</h3>
-            <p>{s.what}</p>
+      {recent.length > 0 && (
+        <section className="recent" aria-labelledby="recent-title">
+          <div className="recent-head">
+            <h2 id="recent-title">Pick up where you left off</h2>
+            <button
+              type="button"
+              className="chip"
+              onClick={() => {
+                clearRecent();
+                setRecent([]);
+              }}
+            >
+              Clear this list
+            </button>
           </div>
-        ))}
-      </div>
+          <ul>
+            {recent.map((b) => (
+              <li key={b.id}>
+                <Link to={`/bill/${b.id}`} className="recent-card">
+                  <span className="cit">
+                    {b.citation} · {ordinal(b.congress)} Congress
+                  </span>
+                  <span className="title">{b.title}</span>
+                  <span className="meta">{b.status}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="section-sub">Kept only in this browser.</p>
+        </section>
+      )}
+
+      {hero && <section className="sample-bill" aria-labelledby="hero-route-title">
+        <div>
+          <p className="cit">{hero.citation} · 117th Congress</p>
+          <h2 id="hero-route-title"><Link to={`/bill/${hero.billId}`}>{hero.title}</Link></h2>
+          <p>Enacted as Public Law {hero.law}.</p>
+          <a href="https://www.congress.gov/bill/117th-congress/house-bill/5376">Read the official record ↗</a>
+        </div>
+        <ol className="sample-route" aria-label="Selected actions">
+          {hero.route.filter((stop) => ['introduced', 'passed-other', 'law'].includes(stop.id)).map((stop) => (
+            <li key={stop.id}><Link to={`/bill/${hero.billId}?stop=${stop.id}`}>
+              <strong>{stop.label}</strong><time dateTime={stop.date ?? undefined}>{longDate(stop.date)}</time>
+            </Link></li>
+          ))}
+        </ol>
+      </section>}
+
+      <details className="source-drawer"><summary>Explore recorded questions</summary>
+        <p>These examples open with their sources and recorded answers.</p>
+        <div className="board-table" role="table" aria-label="Recorded journeys">
+          <div className="board-head" role="row">
+            <span role="columnheader">Line</span>
+            <span role="columnheader">Journey</span>
+            <span role="columnheader">Bill</span>
+          </div>
+          {FEATURED.map((f) => (
+            <Link key={f.slug} to={`/example/${f.slug}`} className="board-row" role="row">
+              <span role="cell">
+                <span className={`line-badge b-${f.line}`} aria-hidden="true">
+                  {f.badge}
+                </span>
+              </span>
+              <span role="cell">
+                <span className="q">{f.question}</span>
+                <span className="shows">{f.shows}</span>
+              </span>
+              <span role="cell" className="go">
+                {f.bill} →
+              </span>
+            </Link>
+          ))}
+        </div>
+      </details>
+      <details className="source-drawer"><summary>Data coverage and sources</summary>
+      {status && (
+        <dl className="facts-strip" aria-label="What PoliScope covers">
+          <div>
+            <dt>
+              Bills and resolutions, {ordinal(Math.min(...status.corpus.congresses))} to {ordinal(Math.max(...status.corpus.congresses))} Congress
+            </dt>
+            <dd>{status.corpus.bills.toLocaleString('en-US')}</dd>
+          </div>
+          <div>
+            <dt>Members who served since 2003</dt>
+            <dd>{status.corpus.members.toLocaleString('en-US')}</dd>
+          </div>
+          <div>
+            <dt>Lobbying reports searchable from</dt>
+            <dd>1999</dd>
+          </div>
+          <div>
+            <dt>Election cycles of campaign money</dt>
+            <dd>
+              {status.corpus.fecCycles.length > 0
+                ? `${Math.min(...status.corpus.fecCycles)}–${Math.max(...status.corpus.fecCycles)}`
+                : 'None'}
+            </dd>
+          </div>
+        </dl>
+      )}
+
+      <section aria-labelledby="sources-title" style={{ marginTop: 40 }}>
+        <h2 id="sources-title" className="section-title">
+          Where the answers come from
+        </h2>
+        <p className="section-sub">
+          Eight public sources. <Link to="/about">How answers are checked</Link>
+        </p>
+        <ul className="sources-list">
+          {SOURCES.map(([name, what]) => (
+            <li key={name}>
+              <strong>{name}</strong>
+              <span>{what}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      </details>
     </div>
   );
 }

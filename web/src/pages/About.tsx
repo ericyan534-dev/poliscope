@@ -1,66 +1,83 @@
 import { Link } from 'react-router-dom';
 
+const STEPS = [
+  {
+    title: 'Finding the bill',
+    body: [
+      'A bill number in any common form (H.R. 5376, hr5376, S. 1409) or a bill’s name finds it directly. A topic runs a search over the titles and summaries of every bill in the index, combining keyword ranking with a comparison of meaning computed on PoliScope’s own server. Each result says why it matched.',
+    ],
+  },
+  {
+    title: 'Drawing its route',
+    body: [
+      'PoliScope reads the bill’s status file from GovInfo, the Government Publishing Office’s official library: its titles, summary, every action and vote, amendments, cosponsors and published texts. From the actions it draws the route the bill has travelled through the House, the Senate and the President, with each published text as a stop.',
+    ],
+  },
+  {
+    title: 'Reading what changed',
+    body: [
+      'To compare two texts, PoliScope downloads both, splits each into its sections, matches sections by heading and number, and compares the words. Any two stops can be compared, and any section opened side by side.',
+    ],
+  },
+  {
+    title: 'Following the money',
+    body: [
+      'Lobbying comes from LD-2 reports filed with the Secretary of the Senate whose issue descriptions name the bill. A report lists every issue a client paid to lobby on in a quarter, with one figure for the whole report, so a sum says how much was reported on filings that name the bill, and the share spent on the bill itself is never stated. A firm’s income from a client and the client’s own expenses can overlap.',
+      'Campaign money comes from the Federal Election Commission: each member’s committee totals over the cycle, from all donors. They describe the members and say nothing about the bill in particular.',
+    ],
+  },
+  {
+    title: 'Writing and checking the answer',
+    body: [
+      'A language model writes the answer from numbered passages of the record and must cite one in every sentence. The server checks each sentence as it arrives: a citation to a passage that does not exist is removed, and a sentence of substance left without a valid citation is withheld. When too much is withheld, or the day’s budget is spent, PoliScope assembles the answer from the record itself and says so.',
+    ],
+  },
+  {
+    title: 'Describing, never advising',
+    body: [
+      'PoliScope describes what a bill does and what the record shows about it. When a question asks whether to support or oppose a bill, it answers with what the bill does and who backs it, and leaves the judgement to the reader.',
+    ],
+  },
+];
+
 export function About() {
   return (
-    <div className="wrap about prose">
+    <div className="wrap about">
       <h1>How PoliScope answers a question</h1>
-      <p>
-        PoliScope answers questions about United States federal bills from the 117th Congress to today. Each answer is
-        written from numbered passages of the public record, and each line cites the passage it rests on, with a link
-        to the government document.
+      <p className="lede">
+        PoliScope began at HackHarvard in Boston in October 2025. It answers questions about federal bills of the 108th
+        to 119th Congress from the public record, and every sentence links to the document behind it.
       </p>
-
-      <h2>1. Finding the bill</h2>
+      <ol className="steps-list">
+        {STEPS.map((s, i) => (
+          <li key={s.title}>
+            <span className="stopno" aria-hidden="true">
+              {i + 1}
+            </span>
+            <div>
+              <h2>{s.title}</h2>
+              {s.body.map((p) => (
+                <p key={p.slice(0, 20)}>{p}</p>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ol>
+      <section className="kept" aria-labelledby="kept-title">
+        <h2 id="kept-title">What is kept</h2>
+        <p>
+          Questions and street addresses go to PoliScope’s server, are answered, and are kept nowhere; an address goes on
+          to the US Census Bureau’s geocoder to find its district. The bills you open and follow are listed in this
+          browser only.
+        </p>
+        <p>
+          Page visits are counted with Cloudflare Web Analytics, without cookies: the page’s address, the page that led
+          there, how long it took to load, the browser and the country. Questions and addresses never appear in a
+          page’s address, so they are never part of that count.
+        </p>
+      </section>
       <p>
-        A bill number in any common form (H.R. 5376, hr5376, S. 1409) or a bill’s name finds it directly. A topic runs
-        a search over the titles and summaries of every bill in the index, combining keyword ranking (BM25) with a
-        comparison of meaning (sentence embeddings computed by a small model that runs on PoliScope’s own server). Each
-        result says why it matched.
-      </p>
-
-      <h2>2. Reading the record</h2>
-      <p>
-        PoliScope reads the bill’s status file from GovInfo, the Government Publishing Office’s official library: its
-        titles, summary, actions, votes, amendments, cosponsors and the list of published text versions. To answer what
-        changed, it downloads every version, splits each into sections, matches sections across versions by heading and
-        number, and compares the words. To answer who lobbied, it searches the Senate’s Lobbying Disclosure Act
-        database for reports whose issue descriptions name the bill. To answer who funds the sponsors, it reads the
-        Federal Election Commission’s totals for the sponsor and cosponsors in the bill’s election cycle. These steps
-        run in parallel.
-      </p>
-
-      <h2>3. Writing and checking the answer</h2>
-      <p>
-        A language model (Google’s Gemini) writes the answer from the numbered passages only, and must cite one on
-        every sentence. The server checks each sentence as it arrives: a citation to a passage that does not exist is
-        removed, and a sentence of substance left without a valid citation is withheld. When too much is withheld, or
-        when the day’s budget for model calls is spent, PoliScope assembles the answer directly from the record instead
-        and says so.
-      </p>
-
-      <h2>4. Describing, never advising</h2>
-      <p>
-        PoliScope describes what a bill does and what the record shows about it. When a question asks whether to
-        support or oppose a bill, it declines before any model is called and offers what the bill does and who backs
-        it. Sentences in which the model recommends or judges are withheld as well.
-      </p>
-
-      <h2>Reading the money</h2>
-      <p>
-        Lobbying reports list every issue a client paid to lobby on in a quarter, with one income or expense figure for
-        the whole report. PoliScope shows the reports that name a bill and their reported totals; the share spent on
-        any one bill is never stated in the filings. Campaign totals are for each member’s committee over the whole
-        cycle, from all donors, and say nothing about this bill in particular.
-      </p>
-
-      <h2>Origin</h2>
-      <p>
-        PoliScope began at HackHarvard in October 2025 and was rebuilt in December 2026 with a local bill index, version
-        comparison and server-side citation checks. The source code is on{' '}
-        <a href="https://github.com/ericyan534-dev/poliscope">GitHub</a>.
-      </p>
-      <p>
-        <Link to="/">Ask a question</Link>
+        The source code is on <a href="https://github.com/ericyan534-dev/poliscope">GitHub</a>. <Link to="/">Ask a question</Link>.
       </p>
     </div>
   );

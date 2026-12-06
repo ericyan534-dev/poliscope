@@ -12,10 +12,12 @@ interface ThreadProps {
   /** Keeps every question about one bill (the bill page). */
   billId?: string;
   billCitation?: string;
+  /** The bill's status, so the suggested question fits where the bill is. */
+  billStatus?: string;
 }
 
 /** A conversation held in the page only: history goes to the server with each question and is kept nowhere. */
-export function Thread({ initialTurns = [], start, billId, billCitation }: ThreadProps) {
+export function Thread({ initialTurns = [], start, billId, billCitation, billStatus }: ThreadProps) {
   const [turns, setTurns] = useState<TurnState[]>(initialTurns);
   const [busy, setBusy] = useState(false);
   const abort = useRef<AbortController | null>(null);
@@ -43,7 +45,8 @@ export function Thread({ initialTurns = [], start, billId, billCitation }: Threa
       setBusy(true);
       const index = prior.length;
       setTurns((ts) => [...ts, newTurn(question, context)]);
-      requestAnimationFrame(() => lastRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      requestAnimationFrame(() => lastRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' }));
       for await (const e of ask(question, context, controller.signal)) {
         setTurns((ts) => ts.map((t, i) => (i === index ? applyEvent(t, e) : t)));
       }
@@ -67,19 +70,42 @@ export function Thread({ initialTurns = [], start, billId, billCitation }: Threa
     <div className="thread">
       {turns.map((t, i) => (
         <div key={i} ref={i === turns.length - 1 ? lastRef : undefined}>
-          <Turn turn={t} index={i} onAsk={(q, b) => void run(q, b)} busy={busy} />
+          <Turn
+            turn={t}
+            index={i}
+            onAsk={(q, b) => void run(q, b)}
+            busy={busy}
+            asked={turns.map((x) => x.question)}
+            firstRecorded={t.recorded && i === 0}
+          />
         </div>
       ))}
       <div className="followup">
         <AskField
-          no={String(turns.length + 1).padStart(2, '0')}
-          label={turns.length === 0 ? (subject ? `Ask about ${subject}` : 'Your question') : 'Follow-up question'}
+          label={turns.length === 0 ? (subject ? `Ask about ${subject}` : 'Your question') : 'Ask a follow-up'}
           hint={subject ? `Questions stay about ${subject} unless you name another bill.` : undefined}
-          placeholder={subject ? 'Has it passed either chamber?' : 'Which bills in this Congress deal with insulin prices?'}
+          placeholder={suggestion(subject, turns.map((t) => t.question), billStatus)}
           busy={busy}
           onAsk={(q) => void run(q)}
         />
       </div>
     </div>
   );
+}
+
+/** The first question worth asking depends on where the bill stands. */
+function firstQuestion(status: string | undefined): string {
+  if (!status) return 'Has it passed either chamber?';
+  if (/law/i.test(status)) return 'What changed between the House and Senate versions?';
+  if (/veto/i.test(status)) return 'How did each chamber vote, and was there a vote to override the veto?';
+  if (/passed (both|house|senate)|resolving|president/i.test(status)) return 'How did each chamber vote on it?';
+  return 'Has a committee acted on it yet?';
+}
+
+/** A follow-up suggestion the visitor has not already asked. */
+export function suggestion(subject: string | undefined, asked: string[], status?: string): string {
+  if (!subject) return 'Which bills in this Congress deal with insulin prices?';
+  const done = new Set(asked.map((q) => q.toLowerCase()));
+  const list = [firstQuestion(status), 'Who lobbied on it?', 'What changed between its versions?', 'Who are its cosponsors?'];
+  return list.find((s) => !done.has(s.toLowerCase())) ?? 'Ask another question about this bill';
 }

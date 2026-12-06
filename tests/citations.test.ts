@@ -76,3 +76,14 @@ describe('AnswerGate', () => {
     expect(gate.text()).toBe('One [1].\n\nTwo [2].');
   });
 });
+
+import { renumber } from '../server/graph/graph.ts';
+
+describe('renumber', () => {
+  it('numbers sources by first citation, keeps uncited ones after, and drops unknown marks', () => {
+    const p = (n: number) => ({ n, kind: 'bill' as const, label: `p${n}`, url: `https://www.congress.gov/${n}`, text: '' });
+    const r = renumber('A [12]. B [3][12]. C [99].', [p(1), p(3), p(12)]);
+    expect(r.text).toBe('A [1]. B [2][1]. C.');
+    expect(r.passages.map((x) => [x.n, x.label])).toEqual([[1, 'p12'], [2, 'p3'], [3, 'p1']]);
+  });
+});

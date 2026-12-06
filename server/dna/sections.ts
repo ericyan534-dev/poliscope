@@ -137,10 +137,12 @@ export function parseSections(xml: string): Section[] {
         } else if (QUOTED.has(name) && quoted > 0) {
           quoted -= 1;
         } else if (quoted === 0 && current && name === 'section' && depth === current.depth) {
+          const text = current.parts.join(' ').replace(/\s+/g, ' ').trim();
           out.push({
             key: '',
             num: current.num,
-            heading: current.heading,
+            // An engrossed amendment opens with an unnumbered instruction ("That the bill ... do pass with ...").
+            heading: current.heading || (!current.num && /^That the (bill|joint resolution|resolution)/.test(text) ? 'Amendment instruction' : ''),
             path: current.path,
             text: current.parts.join(' ').replace(/\s+/g, ' ').trim(),
           });

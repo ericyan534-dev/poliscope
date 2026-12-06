@@ -72,6 +72,8 @@ describe('HTTP surface', () => {
     const status = await request(a).get('/api/status');
     expect(status.status).toBe(200);
     expect(status.body).toMatchObject({ name: 'PoliScope', ok: true });
+    expect(Object.keys(status.body).sort()).toEqual(['corpus', 'name', 'ok', 'version']);
+    expect(JSON.stringify(status.body)).not.toMatch(/gemini|google|bge|xenova|model/i);
     expect((await request(a).post('/api/ask').send(TOPIC)).status).toBe(403);
     const ok = await request(a).post('/api/ask').set('x-edge-secret', 's3cret').send(TOPIC);
     expect(ok.status).toBe(200);
@@ -110,7 +112,7 @@ describe('HTTP surface', () => {
     const r = await request(a).post('/api/ask').send(TOPIC);
     expect(r.status).toBe(503);
     expect(r.body.error.message).toMatch(/paused/);
-    expect((await request(a).get('/api/status')).body.killSwitch).toBe(true);
+    expect((await request(a).get('/api/status')).body.ok).toBe(false);
   });
 
   it('says plainly when the day’s model budget is spent, and still answers from the record', async () => {

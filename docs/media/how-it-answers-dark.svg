@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="500" viewBox="0 0 1200 500" role="img" aria-label="How PoliScope turns a question into a cited answer">
+<rect width="1200" height="500" rx="16" fill="#0d1117"/>
+<g font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif">
+<path d="M 70 300 H 250" fill="none" stroke="#c9d1d9" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 250 300 C 330 300 330 70 410 70 H 680 C 760 70 760 300 820 300" fill="none" stroke="#4f8ff7" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 250 300 C 330 300 330 150 410 150 H 680 C 760 150 760 300 820 300" fill="none" stroke="#2fbf71" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 250 300 C 330 300 330 230 410 230 H 680 C 760 230 760 300 820 300" fill="none" stroke="#f5a623" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 250 300 C 330 300 330 420 410 420 H 680 C 760 420 760 300 820 300" fill="none" stroke="#8b949e" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 820 300 H 975" fill="none" stroke="#c9d1d9" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 975 300 H 1140" fill="none" stroke="#f0564a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="70" cy="300" r="11" fill="#0d1117" stroke="#c9d1d9" stroke-width="5"/>
+<text x="70" y="346" text-anchor="start" font-size="19" font-weight="700" fill="#e6edf3">Question</text>
+<circle cx="250" cy="300" r="15" fill="#0d1117" stroke="#c9d1d9" stroke-width="5"/>
+<text x="228" y="252" text-anchor="end" font-size="19" font-weight="700" fill="#e6edf3">Route it</text>
+<text x="228" y="272" text-anchor="end" font-size="15" fill="#9da7b3">one bill or a topic</text>
+<circle cx="420" cy="70" r="11" fill="#0d1117" stroke="#4f8ff7" stroke-width="5"/>
+<text x="446" y="34" text-anchor="start" font-size="18" font-weight="700" fill="#e6edf3">Bill record</text>
+<text x="446" y="54" text-anchor="start" font-size="15" fill="#9da7b3">GovInfo status file, Congress.gov</text>
+<circle cx="420" cy="150" r="11" fill="#0d1117" stroke="#2fbf71" stroke-width="5"/>
+<text x="446" y="114" text-anchor="start" font-size="18" font-weight="700" fill="#e6edf3">Every text version, compared</text>
+<text x="446" y="134" text-anchor="start" font-size="15" fill="#9da7b3">GovInfo bill XML</text>
+<circle cx="420" cy="230" r="11" fill="#0d1117" stroke="#f5a623" stroke-width="5"/>
+<text x="446" y="194" text-anchor="start" font-size="18" font-weight="700" fill="#e6edf3">Lobbying and campaign money</text>
+<text x="446" y="214" text-anchor="start" font-size="15" fill="#9da7b3">lda.gov, FEC</text>
+<circle cx="420" cy="420" r="11" fill="#0d1117" stroke="#8b949e" stroke-width="5"/>
+<text x="446" y="384" text-anchor="start" font-size="18" font-weight="700" fill="#e6edf3">Search 57,488 bills</text>
+<text x="446" y="404" text-anchor="start" font-size="15" fill="#9da7b3">keyword and meaning, fused</text>
+<circle cx="820" cy="300" r="15" fill="#0d1117" stroke="#c9d1d9" stroke-width="5"/>
+<text x="838" y="346" text-anchor="start" font-size="19" font-weight="700" fill="#e6edf3">Numbered passages</text>
+<text x="838" y="366" text-anchor="start" font-size="15" fill="#9da7b3">each with its source</text>
+<circle cx="975" cy="300" r="11" fill="#0d1117" stroke="#c9d1d9" stroke-width="5"/>
+<text x="975" y="250" text-anchor="middle" font-size="19" font-weight="700" fill="#e6edf3">Write, then check</text>
+<text x="975" y="270" text-anchor="middle" font-size="15" fill="#9da7b3">every citation</text>
+<circle cx="1140" cy="300" r="16" fill="#f0564a"/>
+<text x="1132" y="346" text-anchor="middle" font-size="19" font-weight="700" fill="#e6edf3">Cited answer</text>
+</g></svg>

@@ -55,9 +55,12 @@ describe('journey a: what changed in the Inflation Reduction Act', () => {
 
     const passages = pick(events, 'passages')!.passages;
     expect(passages.filter((p) => p.kind === 'version')).toHaveLength(6);
-    const senate = passages.find((p) => p.kind === 'change' && /Engrossed Amendment Senate/.test(p.label));
+    const senate = passages.find((p) => p.kind === 'change' && /as amended and passed by Senate/.test(p.label));
     expect(senate?.url).toBe('https://www.govinfo.gov/app/details/BILLS-117hr5376eas');
-    expect(senate?.text).toMatch(/51 - 50/);
+    expect(senate?.text).toMatch(/votes taken between these versions are in the action history/);
+    const actions = passages.find((p) => p.kind === 'actions');
+    expect(actions?.url).toBe('https://www.congress.gov/bill/117th-congress/house-bill/5376/all-actions');
+    expect(actions?.text).toMatch(/Passed Senate with an amendment by Yea-Nay Vote\. 51 - 50/);
 
     const answer = pick(events, 'answer')!;
     expect(answer.text).not.toMatch(/\[99\]/);
@@ -75,7 +78,8 @@ describe('journey b: who lobbied on H.R. 7521 and who funds its sponsors', () =>
     const lobbying = passages.filter((p) => p.kind === 'lobbying');
     const finance = passages.filter((p) => p.kind === 'finance');
     expect(lobbying.length).toBeGreaterThan(0);
-    expect(lobbying.every((p) => /^https:\/\/lda\.gov\/filings\/public\/filing\/[0-9a-f-]+\/print\/$/.test(p.url))).toBe(true);
+    // Each client cites its filing; the count of reports cites the query PoliScope ran.
+    expect(lobbying.every((p) => /^https:\/\/lda\.gov\/(filings\/public\/filing\/[0-9a-f-]+\/print\/|api\/v1\/filings\/\?filing_specific_lobbying_issues=)/.test(p.url))).toBe(true);
     expect(finance.length).toBeGreaterThan(0);
     expect(finance.every((p) => /^https:\/\/www\.fec\.gov\/data\/candidate\/[A-Z0-9]+\/\?cycle=\d{4}$/.test(p.url))).toBe(true);
     const answer = pick(events, 'answer')!;

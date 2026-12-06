@@ -75,3 +75,27 @@ describe('stripHtml', () => {
     expect(stripHtml('<p>A &amp; B</p><p>C</p>')).toBe('A & B\nC');
   });
 });
+
+describe('committees, reports and cost estimates', () => {
+  it('reads the committees with dated activity, the House report and CBO estimates', () => {
+    const budget = ira.committees.find((c) => c.code === 'hsbu00');
+    expect(budget).toMatchObject({ name: 'Budget Committee', chamber: 'House' });
+    expect(budget?.activities[0]).toEqual({ name: 'Reported original measure', date: '2021-09-28' });
+    expect(ira.reports[0]).toEqual({
+      citation: 'H. Rept. 117-130,Book 1',
+      url: 'https://www.congress.gov/congressional-report/117th-congress/house-report/130/1',
+    });
+    expect(ira.costEstimates.length).toBe(37);
+    expect(ira.costEstimates.every((e) => e.url.startsWith('https://www.cbo.gov/'))).toBe(true);
+    expect(tiktok.committees.some((c) => /Energy and Commerce/.test(c.name))).toBe(true);
+  });
+});
+
+describe('related bills', () => {
+  it('lists the bills BILLSTATUS relates, with the relationship and their latest action', () => {
+    expect(ira.relatedBills.length).toBe(74);
+    expect(ira.relatedBills[0]).toMatchObject({ id: '117-hr-1791', citation: 'H.R. 1791', title: 'CHIPP Act', relationships: ['Related bill'] });
+    const h815 = tiktok.relatedBills.find((r) => r.id === '118-hr-815');
+    expect(h815?.latestAction.text).toBe('Became Public Law No: 118-50.');
+  });
+});

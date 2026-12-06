@@ -19,6 +19,7 @@ import {
   versionCodeFromUrl,
   stageRank,
   ordinal,
+  nameCase,
 } from '../lib/bills.ts';
 
 const ARRAY_PATHS = new Set([
@@ -35,6 +36,12 @@ const ARRAY_PATHS = new Set([
   'billStatus.bill.subjects.legislativeSubjects.item',
   'billStatus.bill.laws.item',
   'billStatus.bill.actions.item.recordedVotes.recordedVote',
+  'billStatus.bill.committees.item',
+  'billStatus.bill.committees.item.activities.item',
+  'billStatus.bill.committeeReports.committeeReport',
+  'billStatus.bill.cboCostEstimates.item',
+  'billStatus.bill.relatedBills.item',
+  'billStatus.bill.relatedBills.item.relationshipDetails.item',
 ]);
 
 const parser = new XMLParser({
@@ -90,9 +97,9 @@ function memberFrom(n: Node): Member {
 
 /** "Rep. Yarmuth, John A. [D-KY-3]" -> "John A. Yarmuth"; falls back to the full name. */
 function displayName(n: Node): string {
-  const first = str(n.firstName);
-  const last = str(n.lastName);
-  const middle = str(n.middleName);
+  const first = nameCase(str(n.firstName));
+  const last = nameCase(str(n.lastName));
+  const middle = nameCase(str(n.middleName));
   if (first && last) return [first, middle, last].filter(Boolean).join(' ');
   return str(n.fullName);
 }
@@ -232,6 +239,40 @@ export function parseBillStatus(xml: string): ParsedBill {
     };
   });
 
+  const committees = arr(obj(bill.committees).item).map((c) => ({
+    name: str(c.name),
+    chamber: str(c.chamber),
+    code: str(c.systemCode),
+    activities: arr(obj(c.activities).item)
+      .map((a) => ({ name: str(a.name), date: str(a.date).slice(0, 10) }))
+      .sort((x, y) => x.date.localeCompare(y.date)),
+  }));
+  const reports = arr(obj(bill.committeeReports).committeeReport)
+    .map((r) => str(r.citation))
+    .filter((c, i, all) => c && all.indexOf(c) === i)
+    .map((citation) => ({ citation, url: reportUrl(citation) }));
+  const costEstimates = arr(obj(bill.cboCostEstimates).item)
+    .map((e) => ({ title: str(e.title), date: str(e.pubDate).slice(0, 10), description: str(e.description), url: str(e.url) }))
+    .filter((e) => /^https:\/\/www\.cbo\.gov\//.test(e.url))
+    .sort((x, y) => x.date.localeCompare(y.date));
+
+  const relatedBills = arr(obj(bill.relatedBills).item)
+    .map((r) => {
+      const type = str(r.type).toLowerCase() as BillType;
+      const congress = Number(str(r.congress));
+      const number = Number(str(r.number));
+      const la = obj(r.latestAction);
+      return {
+        id: `${congress}-${type}-${number}`,
+        congress,
+        citation: citationFor(type, number),
+        title: str(r.title),
+        relationships: Array.from(new Set(arr(obj(r.relationshipDetails).item).map((d) => str(d.type)).filter(Boolean))),
+        latestAction: { date: str(la.actionDate), text: str(la.text) },
+      };
+    })
+    .filter((r) => r.congress > 0 && isBillType(r.id.split('-')[1] ?? ''));
+
   const latest = obj(bill.latestAction);
   const latestAction = str(latest.actionDate)
     ? { date: str(latest.actionDate), text: str(latest.text) }
@@ -246,6 +287,10 @@ export function parseBillStatus(xml: string): ParsedBill {
     title: displayTitle || officialTitle,
     officialTitle,
     shortTitles,
+    committees,
+    reports,
+    costEstimates,
+    relatedBills,
     sponsor,
     cosponsorCount: cosponsors.length,
     cosponsors,
@@ -267,3 +312,11 @@ export function parseBillStatus(xml: string): ParsedBill {
   };
 }
 
+
+/** "H. Rept. 117-130,Book 1" -> its Congress.gov page. */
+export function reportUrl(citation: string): string {
+  const m = /^(H|S)\.\s*Rept\.\s*(\d+)-(\d+)(?:,\s*Book\s*(\d+))?/i.exec(citation);
+  if (!m) return 'https://www.congress.gov/congressional-reports';
+  const chamber = m[1]!.toUpperCase() === 'H' ? 'house-report' : 'senate-report';
+  return `https://www.congress.gov/congressional-report/${ordinal(Number(m[2]))}-congress/${chamber}/${m[3]}${m[4] ? `/${m[4]}` : ''}`;
+}

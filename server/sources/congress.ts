@@ -11,9 +11,10 @@ const BillResponse = z.object({
 });
 
 export async function freshen(bill: BillDetail, apiKey: string): Promise<BillDetail> {
-  const url = `https://api.congress.gov/v3/bill/${bill.congress}/${bill.type}/${bill.number}?format=json&api_key=${encodeURIComponent(apiKey)}`;
+  // The key travels in a header, never in the URL, so it cannot reach a log or the response cache key.
+  const url = `https://api.congress.gov/v3/bill/${bill.congress}/${bill.type}/${bill.number}?format=json`;
   try {
-    const data = await getJson(url, BillResponse, { ttlMs: 6 * 3600_000, timeoutMs: 6000, retries: 0 });
+    const data = await getJson(url, BillResponse, { ttlMs: 6 * 3600_000, timeoutMs: 6000, retries: 0, headers: { 'x-api-key': apiKey } });
     const latest = data.bill.latestAction;
     if (latest && (!bill.latestAction || latest.actionDate > bill.latestAction.date)) {
       return {

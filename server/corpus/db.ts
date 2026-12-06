@@ -1,7 +1,8 @@
 // The read-only bill index: SQLite with FTS5 for BM25, plus 8-bit embeddings held in memory.
+import { stateCode } from '../../shared/states.ts';
 import Database from 'better-sqlite3';
 import type { BillStatus, BillSummary, BillType, Member } from '../../shared/types.ts';
-import { billPageUrl } from '../lib/bills.ts';
+import { billPageUrl, nameCase } from '../lib/bills.ts';
 
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS bills (
@@ -79,6 +80,11 @@ export interface IndexedBill extends BillSummary {
   subjects: string;
 }
 
+/** Index rows built before names were normalised keep capitals such as "TIM RYAN"; fix them on read. */
+function withNameCase(m: Member): Member {
+  return { ...m, name: m.name.split(' ').map(nameCase).join(' ') };
+}
+
 function toBill(r: BillRow): IndexedBill {
   const type = r.type as BillType;
   return {
@@ -90,7 +96,7 @@ function toBill(r: BillRow): IndexedBill {
     citation: r.citation,
     title: r.title,
     officialTitle: r.official_title,
-    sponsor: r.sponsor ? (JSON.parse(r.sponsor) as Member) : null,
+    sponsor: r.sponsor ? withNameCase(JSON.parse(r.sponsor) as Member) : null,
     cosponsorCount: r.cosponsor_count,
     policyArea: r.policy_area,
     introduced: r.introduced,
@@ -102,6 +108,64 @@ function toBill(r: BillRow): IndexedBill {
     shortTitles: r.short_titles ? r.short_titles.split('\n') : [],
     subjects: r.subjects,
   };
+}
+
+export interface MeetingRow {
+  eventId: string;
+  chamber: string;
+  congress: number;
+  date: string | null;
+  type: string | null;
+  status: string | null;
+  title: string;
+  committees: string | null;
+  url: string;
+  via: 'related' | 'title';
+}
+
+export interface CrsReport {
+  id: string;
+  title: string;
+  published: string | null;
+  updated: string | null;
+  status: string | null;
+  kind: string | null;
+  authors: string | null;
+  summary: string | null;
+  url: string;
+  pdf: string | null;
+  via: 'bill' | 'law';
+  /** How many indexed bills the report names; a report naming few bills is more likely about this one. */
+  refs?: number;
+}
+
+export interface MemberVoteRow {
+  chamber: 'House' | 'Senate';
+  congress: number;
+  session: number | null;
+  roll: number;
+  date: string;
+  billId: string;
+  question: string;
+  result: string | null;
+  yea: number;
+  nay: number;
+  cast: 1 | 2 | 3 | 4;
+  citation: string | null;
+  title: string | null;
+}
+
+export interface PersonRow {
+  bioguide: string;
+  name: string;
+  party: string | null;
+  state: string | null;
+  district: string | null;
+  chamber: string | null;
+  lis: string | null;
+  fec_ids: string;
+  terms: string;
+  current: number;
 }
 
 export interface FecTotals {
@@ -121,14 +185,18 @@ export class Corpus {
   private vectorCongress: Int16Array = new Int16Array(0);
   dims = 0;
 
-  constructor(readonly db: Database.Database) {
-    this.loadVectors();
+  constructor(
+    readonly db: Database.Database,
+    vectors: 'now' | 'later' = 'now',
+  ) {
+    if (vectors === 'now') this.loadVectors();
   }
 
-  static open(path: string, readonly = true): Corpus {
+  /** With `vectors: 'later'`, the caller loads them with loadVectors(); until then search is lexical only. */
+  static open(path: string, readonly = true, vectors: 'now' | 'later' = 'now'): Corpus {
     const db = new Database(path, { readonly, fileMustExist: readonly });
     if (!readonly) db.exec(SCHEMA);
-    return new Corpus(db);
+    return new Corpus(db, vectors);
   }
 
   loadVectors(): void {
@@ -145,6 +213,43 @@ export class Corpus {
       this.vectorRowids[i] = r.rowid;
       this.vectorCongress[i] = r.congress;
     });
+  }
+
+  /** Loads the vectors in slices, yielding between them, so requests keep being answered while they load. */
+  async loadVectorsGradually(slice = 4000): Promise<void> {
+    const n = (this.db.prepare('SELECT count(*) AS n FROM vectors').get() as { n: number }).n;
+    if (n === 0) return;
+    const stmt = this.db.prepare(
+      'SELECT v.rowid AS rowid, v.v AS v, b.congress AS congress FROM vectors v JOIN bills b ON b.rowid = v.rowid WHERE v.rowid > ? ORDER BY v.rowid LIMIT ?',
+    );
+    let vectors: Int8Array | null = null;
+    const rowids = new Int32Array(n);
+    const congress = new Int16Array(n);
+    let dims = 0;
+    let i = 0;
+    let after = -1;
+    for (;;) {
+      const rows = stmt.all(after, slice) as { rowid: number; v: Buffer; congress: number }[];
+      if (rows.length === 0) break;
+      if (!vectors) {
+        dims = rows[0]!.v.length;
+        vectors = new Int8Array(n * dims);
+      }
+      for (const r of rows) {
+        if (i >= n) break;
+        vectors.set(new Int8Array(r.v.buffer, r.v.byteOffset, r.v.length), i * dims);
+        rowids[i] = r.rowid;
+        congress[i] = r.congress;
+        i += 1;
+      }
+      after = rows.at(-1)!.rowid;
+      await new Promise((r) => setImmediate(r));
+    }
+    if (!vectors) return;
+    this.vectors = vectors.subarray(0, i * dims);
+    this.vectorRowids = rowids.subarray(0, i);
+    this.vectorCongress = congress.subarray(0, i);
+    this.dims = dims;
   }
 
   meta(key: string): string | null {
@@ -228,6 +333,196 @@ export class Corpus {
       scored.push({ rowid: this.vectorRowids[i]!, score: dot / 127 });
     }
     return scored.sort((a, b) => b.score - a.score).slice(0, limit);
+  }
+
+  hasTable(name: string): boolean {
+    return Boolean(this.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name));
+  }
+
+  person(bioguide: string): PersonRow | null {
+    if (!this.hasTable('people')) return null;
+    return (this.db.prepare('SELECT * FROM people WHERE bioguide = ?').get(bioguide) as PersonRow | undefined) ?? null;
+  }
+
+  /** Senate roll calls name senators by LIS id; this maps them to Bioguide ids. */
+  bioguideByLis(lis: string[]): Map<string, string> {
+    const out = new Map<string, string>();
+    if (!this.hasTable('people') || lis.length === 0) return out;
+    const rows = this.db
+      .prepare(`SELECT lis, bioguide FROM people WHERE lis IN (${lis.map(() => '?').join(',')})`)
+      .all(...lis) as { lis: string; bioguide: string }[];
+    for (const r of rows) out.set(r.lis, r.bioguide);
+    return out;
+  }
+
+  namesByBioguide(ids: string[]): Map<string, string> {
+    const out = new Map<string, string>();
+    if (!this.hasTable('people') || ids.length === 0) return out;
+    for (let i = 0; i < ids.length; i += 500) {
+      const chunk = ids.slice(i, i + 500);
+      const rows = this.db
+        .prepare(`SELECT bioguide, name FROM people WHERE bioguide IN (${chunk.map(() => '?').join(',')})`)
+        .all(...chunk) as { bioguide: string; name: string }[];
+      for (const r of rows) out.set(r.bioguide, r.name);
+    }
+    return out;
+  }
+
+  /** The sitting senators for a state and the representative for one of its districts. */
+  delegationFor(state: string, district: string): PersonRow[] {
+    if (!this.hasTable('people')) return [];
+    return this.db
+      .prepare(
+        "SELECT * FROM people WHERE current = 1 AND state = ? AND (chamber = 'Senate' OR district = ?) ORDER BY chamber DESC, name",
+      )
+      .all(state, district) as PersonRow[];
+  }
+
+  /** Members whose full name appears in a piece of text, such as an LD-203 honoree line. */
+  membersNamedIn(text: string): { bioguide: string; name: string }[] {
+    if (!this.hasTable('people')) return [];
+    this.peopleNames ??= this.db.prepare('SELECT bioguide, name FROM people').all() as { bioguide: string; name: string }[];
+    const t = text.toLowerCase();
+    return this.peopleNames.filter((p) => p.name.length > 6 && t.includes(p.name.toLowerCase()));
+  }
+
+  private peopleNames: { bioguide: string; name: string }[] | null = null;
+
+  searchPeople(q: string, limit = 12): PersonRow[] {
+    if (!this.hasTable('people')) return [];
+    const state = stateCode(q);
+    if (state) {
+      return this.db
+        .prepare(
+          "SELECT * FROM people WHERE state = ? AND current = 1 ORDER BY chamber DESC, CAST(district AS INTEGER), name",
+        )
+        .all(state) as PersonRow[];
+    }
+    const words = q.toLowerCase().split(/\s+/).filter((w) => w.length > 1).slice(0, 4);
+    if (words.length === 0) return [];
+    const where = words.map(() => 'lower(name) LIKE ?').join(' AND ');
+    return this.db
+      .prepare(`SELECT * FROM people WHERE ${where} ORDER BY current DESC, name LIMIT ?`)
+      .all(...words.map((w) => `%${w}%`), limit) as PersonRow[];
+  }
+
+  committeesOf(bioguide: string): { code: string; name: string; chamber: string; parent: string | null; title: string | null }[] {
+    if (!this.hasTable('committee_members')) return [];
+    return this.db
+      .prepare(
+        'SELECT c.code, c.name, c.chamber, c.parent, m.title FROM committee_members m JOIN committees c ON c.code = m.code WHERE m.bioguide = ? ORDER BY c.parent IS NOT NULL, c.name',
+      )
+      .all(bioguide) as { code: string; name: string; chamber: string; parent: string | null; title: string | null }[];
+  }
+
+  sponsored(bioguide: string, limit = 30): { count: number; laws: number; passed: number; bills: IndexedBill[] } {
+    const counts = this.db
+      .prepare(
+        "SELECT count(*) AS n, sum(status = 'Became law') AS laws, sum(status_rank >= 3) AS passed FROM bills WHERE json_extract(sponsor, '$.bioguideId') = ?",
+      )
+      .get(bioguide) as { n: number; laws: number | null; passed: number | null };
+    const rows = this.db
+      .prepare(
+        "SELECT * FROM bills WHERE json_extract(sponsor, '$.bioguideId') = ? ORDER BY status_rank DESC, type IN ('hres', 'sres', 'hconres', 'sconres'), latest_action_date DESC LIMIT ?",
+      )
+      .all(bioguide, limit) as BillRow[];
+    return { count: counts.n, laws: counts.laws ?? 0, passed: counts.passed ?? 0, bills: rows.map(toBill) };
+  }
+
+  /** Committee hearings and markups that took up the bill, oldest first. */
+  meetingsFor(billId: string): MeetingRow[] {
+    if (!this.hasTable('meeting_bills')) return [];
+    return this.db
+      .prepare(
+        `SELECT m.event_id AS eventId, m.chamber, m.congress, m.date, m.type, m.status, m.title, m.committees, m.url, b.via
+         FROM meeting_bills b JOIN meetings m ON m.event_id = b.event_id WHERE b.bill_id = ? ORDER BY m.date LIMIT 40`,
+      )
+      .all(billId) as MeetingRow[];
+  }
+
+  /** CRS reports that name the bill or the public law it became. */
+  crsFor(billId: string, titleWords: string[] = []): CrsReport[] {
+    if (!this.hasTable('crs_bills')) return [];
+    const rows = this.db
+      .prepare(
+        `SELECT r.id, r.title, r.published, r.updated, r.status, r.kind, r.authors, r.summary, r.url, r.pdf, c.via,
+                (SELECT count(*) FROM crs_bills x WHERE x.report_id = r.id) AS refs
+         FROM crs_bills c JOIN crs_reports r ON r.id = c.report_id WHERE c.bill_id = ?`,
+      )
+      .all(billId) as (CrsReport & { refs: number })[];
+    // Reports about this bill first: those whose title shares the bill's words, then those that name fewest bills.
+    const score = (r: CrsReport) => titleWords.filter((w) => `${r.title} ${r.summary ?? ''}`.toLowerCase().includes(w)).length;
+    return rows
+      .sort((a, b) => score(b) - score(a) || a.refs - b.refs || (b.updated ?? '').localeCompare(a.updated ?? ''))
+      .slice(0, 40);
+  }
+
+  /** A member's votes on passing bills and resolutions, with counts by how they voted. */
+  memberVotes(
+    bioguide: string,
+    opts: { cast: 0 | 1 | 2 | 3 | 4; offset: number; limit: number },
+  ): { counts: { all: number; yea: number; nay: number; present: number; missed: number }; rows: MemberVoteRow[] } | null {
+    if (!this.hasTable('member_votes')) return null;
+    const c = this.db
+      .prepare(
+        `SELECT count(*) AS n, sum("cast" = 1) AS yea, sum("cast" = 2) AS nay, sum("cast" = 3) AS present, sum("cast" = 4) AS missed
+         FROM member_votes WHERE bioguide = ?`,
+      )
+      .get(bioguide) as { n: number; yea: number | null; nay: number | null; present: number | null; missed: number | null };
+    const rows = this.db
+      .prepare(
+        `SELECT r.chamber, r.congress, r.session, r.roll, r.date, r.bill_id AS billId, r.question, r.result, r.yea, r.nay, v."cast" AS "cast",
+                b.citation, b.title
+         FROM member_votes v JOIN roll_calls r ON r.key = v.roll_key LEFT JOIN bills b ON b.id = r.bill_id
+         WHERE v.bioguide = ? ${opts.cast ? 'AND v."cast" = ?' : ''}
+         ORDER BY r.date DESC, r.roll DESC LIMIT ? OFFSET ?`,
+      )
+      .all(...(opts.cast ? [bioguide, opts.cast] : [bioguide]), opts.limit, opts.offset) as MemberVoteRow[];
+    return { counts: { all: c.n, yea: c.yea ?? 0, nay: c.nay ?? 0, present: c.present ?? 0, missed: c.missed ?? 0 }, rows };
+  }
+
+  /** One page of a member's sponsored bills, filtered by kind and policy area, with counts by area. */
+  sponsoredPage(
+    bioguide: string,
+    opts: { kind: 'all' | 'bills' | 'resolutions'; area: string | null; offset: number; limit: number },
+  ): { total: number; areas: { area: string; count: number }[]; bills: IndexedBill[] } {
+    const RES = "type IN ('hres', 'sres', 'hconres', 'sconres')";
+    const kindSql = opts.kind === 'bills' ? `AND NOT ${RES}` : opts.kind === 'resolutions' ? `AND ${RES}` : '';
+    const base = `FROM bills WHERE json_extract(sponsor, '$.bioguideId') = ? ${kindSql}`;
+    const areas = this.db
+      .prepare(`SELECT policy_area AS area, count(*) AS count ${base} GROUP BY policy_area ORDER BY count DESC`)
+      .all(bioguide) as { area: string; count: number }[];
+    const areaSql = opts.area !== null ? 'AND policy_area = ?' : '';
+    const args = opts.area !== null ? [bioguide, opts.area] : [bioguide];
+    const total = (this.db.prepare(`SELECT count(*) AS n ${base} ${areaSql}`).get(...args) as { n: number }).n;
+    const rows = this.db
+      .prepare(`SELECT * ${base} ${areaSql} ORDER BY status_rank DESC, ${RES}, latest_action_date DESC LIMIT ? OFFSET ?`)
+      .all(...args, opts.limit, opts.offset) as BillRow[];
+    return { total, areas: areas.map((a) => ({ area: a.area || 'No policy area assigned', count: a.count })), bills: rows.map(toBill) };
+  }
+
+  /** Committees and PACs that gave directly to a candidate's campaign committee in one cycle (FEC 24K). */
+  committeeGifts(candIds: string[], cycle: number, limit = 15): { cmteId: string; name: string; connectedOrg: string | null; total: number; count: number }[] {
+    if (!this.hasTable('member_pacs') || candIds.length === 0) return [];
+    return (
+      this.db
+        .prepare(
+          `SELECT p.cmte_id AS cmteId, coalesce(f.name, p.cmte_id) AS name, f.connected_org AS connectedOrg, sum(p.total) AS total, sum(p.n) AS count
+           FROM member_pacs p LEFT JOIN fec_committees f ON f.cmte_id = p.cmte_id
+           WHERE p.cycle = ? AND p.cand_id IN (${candIds.map(() => '?').join(',')})
+           GROUP BY p.cmte_id HAVING sum(p.total) > 0 ORDER BY total DESC LIMIT ?`,
+        )
+        .all(cycle, ...candIds, limit) as { cmteId: string; name: string; connectedOrg: string | null; total: number; count: number }[]
+    );
+  }
+
+  memberCount(): number {
+    if (!this.hasTable('people')) return 0;
+    return (this.db.prepare('SELECT count(*) AS n FROM people').get() as { n: number }).n;
+  }
+
+  fecCycles(): number[] {
+    return (this.db.prepare('SELECT DISTINCT cycle FROM fec_totals ORDER BY cycle DESC').all() as { cycle: number }[]).map((r) => r.cycle);
   }
 
   member(bioguide: string): { name: string; fecIds: string[] } | null {

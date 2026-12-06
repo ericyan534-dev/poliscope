@@ -26,10 +26,13 @@ export function ExamplePage() {
   if (failed) {
     return (
       <div className="wrap empty">
-        <h1>That example is missing</h1>
-        <p>
-          The filed examples are listed on the <Link to="/">home page</Link>.
-        </p>
+        <h1>That journey could not be opened</h1>
+        <p className="section-sub">The recorded journeys are listed on the home page, and any question can be asked live.</p>
+        <div className="offer">
+          <Link className="btn btn-link" to="/">
+            Back to the start
+          </Link>
+        </div>
       </div>
     );
   }

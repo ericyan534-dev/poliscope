@@ -69,7 +69,131 @@ export interface Amendment {
   url: string;
 }
 
+export interface RollCallMember {
+  /** Bioguide id in the House; LIS id in the Senate, replaced by the Bioguide id where known. */
+  id: string;
+  name: string;
+  party: string;
+  state: string;
+  vote: string;
+}
+
+export interface RollCall {
+  chamber: 'House' | 'Senate';
+  congress: number;
+  session: string;
+  roll: number;
+  date: string;
+  question: string;
+  result: string;
+  description: string;
+  byParty: { party: string; yea: number; nay: number; present: number; notVoting: number }[];
+  overall: { yea: number; nay: number; present: number; notVoting: number };
+  tieBreaker: string | null;
+  members: RollCallMember[];
+  /** The chamber's own page for the vote. */
+  url: string;
+  source: string;
+}
+
+export interface MemberProfile {
+  bioguide: string;
+  name: string;
+  party: string | null;
+  state: string | null;
+  district: string | null;
+  chamber: string | null;
+  current: boolean;
+  terms: { type: 'rep' | 'sen'; start: string; end: string; state: string; district: number | null; party: string | null }[];
+  servedSince: string | null;
+  servedUntil: string | null;
+  committees: { code: string; name: string; chamber: string; parent: string | null; title: string | null }[];
+  sponsored: { count: number; laws: number; passed: number; bills: BillSummary[] };
+  money: {
+    totals: { cycle: number; candId: string; receipts: number | null; individual: number | null; pac: number | null; party: number | null; self: number | null; url: string }[];
+    cycle: number | null;
+    /** Direct contributions from committees to the campaign (FEC 24K), per committee; joint fundraising transfers included. */
+    gifts: { cmteId: string; name: string; connectedOrg: string | null; total: number; count: number }[];
+  };
+  links: { bioguide: string; fec: string | null };
+}
+
+export interface Ld203Summary {
+  registrant: string;
+  year: number;
+  /** LD-203 reports filed (by the firm and by each of its lobbyists). */
+  reports: number;
+  reportsWithContributions: number;
+  contributions: number;
+  /** Contributions are separate payments, so this is a real sum. */
+  total: number;
+  payees: { payee: string; honorees: string[]; total: number; count: number; reportUrl: string; members?: { bioguide: string; name: string }[] }[];
+  /** Who in the firm made the contributions: the firm's own report and each lobbyist's. */
+  filers: { filer: string; isFirm: boolean; total: number; count: number; reportUrl: string }[];
+  complete: boolean;
+}
+
+export interface OrgHit {
+  name: string;
+  /** lda.gov keeps one client record per lobbying firm relationship. */
+  ids: number[];
+  description: string | null;
+  state: string | null;
+}
+
+export interface OrgProfile {
+  name: string;
+  years: number[];
+  complete: boolean;
+  filingCount: number;
+  /** Sums as filed per year; a firm's income and the client's own expenses can overlap. */
+  byYear: { year: number; filings: number; total: number }[];
+  issues: { issue: string; count: number }[];
+  /** `matched` is false when the report gives a number only and no words of the bill's title. */
+  bills: { id: string; filings: number; years: number[]; title?: string; citation?: string; matched?: boolean; context?: string }[];
+  registrants: { name: string; filings: number }[];
+  recent: { year: number; period: string; registrant: string; amount: number | null; url: string }[];
+}
+
+export interface RulesReport {
+  law: string;
+  /** Every Federal Register document that cites the law: rules, proposed rules and notices. */
+  mentions: number;
+  finalRules: number;
+  proposedRules: number;
+  rules: { title: string; type: string; date: string; agency: string; url: string; number: string }[];
+  searchUrl: string;
+}
+
+export interface CommitteeActivity {
+  name: string;
+  chamber: string;
+  code: string;
+  activities: { name: string; date: string }[];
+}
+
+export interface CommitteeReport {
+  citation: string;
+  url: string;
+}
+
+export interface CostEstimate {
+  title: string;
+  date: string;
+  description: string;
+  url: string;
+}
+
 export interface BillDetail extends BillSummary {
+  committees: CommitteeActivity[];
+  reports: CommitteeReport[];
+  costEstimates: CostEstimate[];
+  /** Companion, identical and related bills as BILLSTATUS records them, with who identified the link. */
+  /** Set on the page's copy of the record: how many summary paragraphs and amendments the full record holds. */
+  summaryParagraphs?: number;
+  amendmentCount?: number;
+  relatedCount?: number;
+  relatedBills: { id: string; congress: number; citation: string; title: string; relationships: string[]; latestAction: { date: string; text: string } }[];
   shortTitles: string[];
   subjects: string[];
   cosponsors: Cosponsor[];
@@ -135,8 +259,16 @@ export interface SectionDiff {
 
 export interface LobbyingClient {
   client: string;
+  /** lda.gov's id for this client, for its organisation page. */
+  clientId: number | null;
   registrants: string[];
-  filings: { uuid: string; year: number; period: string; amount: number | null; url: string }[];
+  /** lda.gov's registrant ids, in the same order as `registrants`. */
+  registrantIds: (number | null)[];
+  /** The bill's titles that this client's filings use. */
+  titlesUsed: string[];
+  /** Lobbyists named on the filings' activities that mention the bill; a covered position is a former government post. */
+  lobbyists: { name: string; coveredPosition: string | null }[];
+  filings: { uuid: string; year: number; period: string; filer: string; amount: number | null; url: string }[];
   total: number;
 }
 
@@ -161,7 +293,13 @@ export interface InfluenceReport {
     note: string | null;
     years: number[];
     filingCount: number;
+    /** False when lda.gov was too slow to send every page this time; the cache fills in on the next visit. */
+    complete: boolean;
     clients: LobbyingClient[];
+    /** How the filings named the bill: which of its own titles their issue text uses. Counts are filings. */
+    titles: { title: string; filings: number }[];
+    /** Filings that give the number without any of the bill's titles, with samples of their wording. */
+    otherWording: { filings: number; samples: { text: string; filings: number }[] };
   };
   finance: { cycle: number; rows: FinanceRow[] };
 }
@@ -220,14 +358,19 @@ export type AskEvent =
   | { type: 'error'; code: 'rate_limited' | 'budget' | 'off' | 'bad_input' | 'upstream' | 'internal'; message: string }
   | { type: 'done'; intent: Intent; billId?: string };
 
+/** Public status. It names no model or vendor; operational detail stays in the server logs. */
 export interface StatusReport {
   name: 'PoliScope';
   version: string;
   ok: boolean;
-  corpus: { bills: number; congresses: number[]; byCongress: { congress: number; bills: number }[]; builtAt: string | null };
-  model: { configured: boolean; id: string; budgetLeftToday: number; budgetPerDay: number };
-  sources: Record<string, string>;
-  killSwitch: boolean;
+  corpus: {
+    bills: number;
+    congresses: number[];
+    byCongress: { congress: number; bills: number }[];
+    builtAt: string | null;
+    members: number;
+    fecCycles: number[];
+  };
 }
 
 export interface FeaturedRun {

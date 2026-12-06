@@ -4,25 +4,34 @@ export interface FeaturedEntry {
   question: string;
   shows: string;
   bill: string;
+  /** Badge colour by meaning: the President's line for a bill that became law, amber for lobbying, plain for search. */
+  line: 'pres' | 'lobby' | 'plain';
+  badge: string;
 }
 
 export const FEATURED: FeaturedEntry[] = [
   {
     slug: 'inflation-reduction-act',
     question: 'What changed in the Inflation Reduction Act between the House and the Senate?',
-    shows: 'Six text versions, the sections each chamber changed, and a word-level diff',
-    bill: 'H.R. 5376 · 117th',
+    shows: 'Follow H.R. 5376 from the House to the Senate to law, and read what the Senate rewrote.',
+    bill: 'H.R. 5376',
+    line: 'pres',
+    badge: 'A',
   },
   {
     slug: 'tiktok-bill-money',
     question: 'Who lobbied on this bill, and who funds its sponsors?',
-    shows: 'Senate lobbying reports that name the bill, and the sponsors’ FEC totals',
-    bill: 'H.R. 7521 · 118th',
+    shows: 'Lobbying reports that name H.R. 7521, the TikTok bill, and the money behind its sponsors.',
+    bill: 'H.R. 7521',
+    line: 'lobby',
+    badge: 'B',
   },
   {
     slug: 'insulin-prices',
     question: 'What bills in this Congress deal with insulin prices?',
-    shows: 'A topic search, a follow-up from the action history, and a request for advice declined',
-    bill: 'Search · 119th',
+    shows: 'Search by topic, ask whether a bill has moved, and see how PoliScope answers a request for advice.',
+    bill: '119th Congress',
+    line: 'plain',
+    badge: 'C',
   },
 ];

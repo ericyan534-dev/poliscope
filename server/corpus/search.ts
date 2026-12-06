@@ -9,7 +9,9 @@ const STOP = new Set(
   such than that the their them then there these they this those through to too under until up very was we were what when
   where which while who whom why will with would you your bill bills act acts congress congressional legislation law laws
   deal deals dealing related relating regarding concerning current currently propose proposed proposes introduced
-  any there show find list tell me please federal us u.s house senate`
+  any there show find list tell me please federal us u.s house senate
+  lobbied lobby lobbies funds fund funded funds funders sponsor sponsors sponsored cosponsor cosponsors changed change
+  changes passed pass version versions vote voted happened status`
     .split(/\s+/)
     .filter(Boolean),
 );

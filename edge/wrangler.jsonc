@@ -9,14 +9,17 @@
   "routes": [{ "pattern": "poliscope.liqianyan.com", "custom_domain": true }],
   "assets": {
     "directory": "../dist/web",
+    // Deep links such as /bill/117-hr-5376/versions load the app, which routes them itself.
+    // The Worker answers missing files with 404 and sends the app's own routes to its page.
+    "not_found_handling": "none",
     "binding": "ASSETS",
     // Only these paths run the Worker. Everything else is served as a free, unmetered static asset.
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": true
   },
   "vars": {
     "BACKEND_ORIGIN": "https://lqy-poliscope.fly.dev",
     // Method and path allow-list. A trailing * matches a prefix. Anything else is refused.
-    "ALLOW": "GET /api/status, POST /api/ask, GET /api/search, GET /api/bills/*",
+    "ALLOW": "GET /api/status, POST /api/ask, POST /api/district, GET /api/search, GET /api/bills/*, GET /api/members, GET /api/members/*, GET /api/orgs, GET /api/orgs/*, GET /api/registrants/*",
     "DAILY_BUDGET": "3000", // requests per UTC day, status checks excluded; a bill page makes three or four
     "MAX_BODY_BYTES": "16384",
     "KILL_SWITCH": "0" // "1" answers every guarded request with 503
@@ -25,6 +28,8 @@
     // CHANGE namespace_id: it must be unique in the Cloudflare account, see README.
     { "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }
   ],
+  // Complete answers from slow public sources, kept so a page anyone has opened answers at once, even after a deploy.
+  "kv_namespaces": [{ "binding": "STORE", "id": "b59c431bae6e4cc288ded4e78aaab041" }],
   "durable_objects": { "bindings": [{ "name": "BUDGET", "class_name": "Budget" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Budget"] }],
   // Invocation logs would record request URLs. Only the guard's own counters are logged.

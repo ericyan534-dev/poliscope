@@ -18,7 +18,15 @@ export function actionsBetween(actions: Action[], from: string | null, to: strin
       (a.vote !== null || SIGNIFICANT.test(a.text)) &&
       !PROCEDURAL.test(a.text),
   );
-  return [...inRange.filter((a) => DECISIVE.test(a.text)), ...inRange.filter((a) => !DECISIVE.test(a.text))];
+  // The chamber and the Library of Congress record the same vote in different words; keep one per roll call.
+  const seen = new Set<string>();
+  const unique = inRange.filter((a) => {
+    const key = a.vote ? `${a.vote.chamber}|${a.vote.roll}` : `${a.date}|${a.text.replace(/^[^:]+: /, '')}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return [...unique.filter((a) => DECISIVE.test(a.text)), ...unique.filter((a) => !DECISIVE.test(a.text))];
 }
 
 export function amendmentsAdopted(amendments: Amendment[], from: string | null, to: string | null): Amendment[] {
@@ -63,6 +71,32 @@ export async function versionsReport(bill: BillDetail): Promise<VersionsReport> 
   reportCache.set(cacheKey, report);
   if (reportCache.size > 24) reportCache.delete(reportCache.keys().next().value as string);
   return report;
+}
+
+/** Compares any two published versions, earlier first, with what was recorded in between. */
+export async function compareVersions(bill: BillDetail, fromCode: string, toCode: string): Promise<VersionChange | null> {
+  const i = bill.versions.findIndex((v) => v.code === fromCode);
+  const j = bill.versions.findIndex((v) => v.code === toCode);
+  if (i < 0 || j < 0 || i === j) return null;
+  const [a, b] = i < j ? [i, j] : [j, i];
+  const from = bill.versions[a]!;
+  const to = bill.versions[b]!;
+  const [x, y] = await Promise.all([versionSections(from), versionSections(to)]);
+  const aligned = alignSections(x, y);
+  const fromDate = from.date ?? [...bill.versions.slice(0, a)].reverse().find((v) => v.date)?.date ?? null;
+  const toDate = to.date ?? bill.versions.slice(b + 1).find((v) => v.date)?.date ?? null;
+  return {
+    from: from.code,
+    to: to.code,
+    fromLabel: from.label,
+    toLabel: to.label,
+    counts: aligned.counts,
+    sectionsFrom: x.length,
+    sectionsTo: y.length,
+    sections: aligned.sections,
+    between: actionsBetween(bill.actions, fromDate, toDate).slice(0, 12),
+    amendmentsAdopted: amendmentsAdopted(bill.amendments, fromDate, toDate).slice(0, 12),
+  };
 }
 
 function find(sections: Section[], key: string): Section | undefined {
