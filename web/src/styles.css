@@ -2238,6 +2238,8 @@ table.ledger {
   max-width: 28rem;
 }
 .area-pick select {
+  width: 100%;
+  max-width: 100%;
   min-height: 44px;
   font: inherit;
   font-weight: 400;
@@ -2460,5 +2462,32 @@ table.ledger {
   }
   .tabs a {
     padding: 0 12px;
+  }
+}
+
+@media (max-width: 720px) {
+  /* Dense tables become one card per row on phones, in reading order. */
+  table.stack-narrow thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  table.stack-narrow tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  table.stack-narrow td {
+    display: block;
+    border: 0;
+    padding: 0;
+  }
+  table.stack-narrow td:nth-child(2),
+  table.stack-narrow td:nth-child(3) {
+    grid-column: 1 / -1;
   }
 }

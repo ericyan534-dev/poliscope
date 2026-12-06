@@ -247,7 +247,7 @@ function VotesCast({ p }: { p: MemberProfile }) {
             ))}
           </div>
           <div className="table-wrap">
-            <table className="ledger">
+            <table className="ledger stack-narrow">
               <thead>
                 <tr>
                   <th>Date</th>
