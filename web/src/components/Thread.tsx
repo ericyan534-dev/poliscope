@@ -77,6 +77,7 @@ export function Thread({ initialTurns = [], start, billId, billCitation, billSta
             busy={busy}
             asked={turns.map((x) => x.question)}
             firstRecorded={t.recorded && i === 0}
+            pageHeading={i === 0 && !billId && Boolean(start || initialTurns.length)}
           />
         </div>
       ))}

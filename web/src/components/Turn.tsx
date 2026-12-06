@@ -10,6 +10,7 @@ import { Steps } from './Steps.tsx';
 interface TurnProps {
   turn: TurnState;
   index: number;
+  pageHeading?: boolean;
   onAsk: (question: string, billId?: string) => void;
   busy: boolean;
   /** Questions already asked in this thread, so offers skip them. */
@@ -51,7 +52,8 @@ function BillCard({ bill, why }: { bill: BillSummary; why?: string }) {
   );
 }
 
-export function Turn({ turn, index, onAsk, busy, asked, firstRecorded }: TurnProps) {
+export function Turn({ turn, index, onAsk, busy, asked, firstRecorded, pageHeading }: TurnProps) {
+  const Heading = pageHeading ? 'h1' : 'h2';
   const [hot, setHot] = useState<number | null>(null);
   const byN = useMemo(() => new Map(turn.passages.map((p) => [p.n, p])), [turn.passages]);
   const text = shownText(turn);
@@ -68,9 +70,9 @@ export function Turn({ turn, index, onAsk, busy, asked, firstRecorded }: TurnPro
           <span>Question {index + 1}</span>
           {firstRecorded && <span>· This example was recorded earlier; your own questions run live.</span>}
         </p>
-        <h2 className="asked" id={`q${index}`}>
+        <Heading className="asked" id={`q${index}`}>
           {turn.question}
-        </h2>
+        </Heading>
 
         {turn.steps.length > 0 && <Steps steps={turn.steps} open={running} />}
 

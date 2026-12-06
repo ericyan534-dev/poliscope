@@ -42,11 +42,15 @@ export function Home() {
     return () => c.abort();
   }, []);
 
-  return (
-    <div className="wrap">
-      <section className="hero question-entry">
+  const edition = document.documentElement.dataset.edition;
+  const firstExample = FEATURED[0];
+  const title = ({
+    foundry: 'Read a bill.', parallel: 'From bill to law.', atlas: 'Trace the public record.',
+    studio: 'Inside a bill.', letter: 'Which bill are you following?',
+  } as Record<string, string>)[edition || ''];
+  const question = <section className="hero question-entry">
         <div>
-          <h1>What happened<br />to the bill?</h1>
+          <h1>{title || <>What happened<br />to the bill?</>}</h1>
           <p>Trace a federal bill through Congress. Read the text, compare versions and see who voted for it.</p>
         </div>
         <AskField
@@ -56,8 +60,14 @@ export function Home() {
           // The question travels in page state, never in the address, so no page-view count can carry it.
           onAsk={(q) => navigate('/ask', { state: { q } })}
         />
-      </section>
+      </section>;
 
+  return (
+    <div className="wrap bill-opening">
+      {question}
+      {edition === 'studio' && firstExample && <aside className="recorded-first">
+        <Link to={`/example/${firstExample.slug}`}>{firstExample.question} →</Link>
+      </aside>}
       {recent.length > 0 && (
         <section className="recent" aria-labelledby="recent-title">
           <div className="recent-head">

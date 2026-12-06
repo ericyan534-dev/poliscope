@@ -66,7 +66,7 @@ export function Layout({ children }: { children: ReactNode }) {
             Clerk and the Senate; lobbying reports from 1999 at lda.gov; campaign money for 2004 to 2026 from the FEC; rules
             from the Federal Register. Built in Boston.
           </span>
-          <a href="https://liqianyan.com">by Liqian (Eric) Yan · liqianyan.com</a>
+          <a href={document.documentElement.dataset.portfolio || "https://liqianyan.com"}>by Liqian (Eric) Yan · liqianyan.com</a>
         </div>
       </footer>
     </>
