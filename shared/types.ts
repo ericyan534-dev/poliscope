@@ -348,7 +348,14 @@ export interface StatusReport {
   name: 'PoliScope';
   version: string;
   ok: boolean;
-  corpus: { bills: number; congresses: number[]; byCongress: { congress: number; bills: number }[]; builtAt: string | null };
+  corpus: {
+    bills: number;
+    congresses: number[];
+    byCongress: { congress: number; bills: number }[];
+    builtAt: string | null;
+    members: number;
+    fecCycles: number[];
+  };
 }
 
 export interface FeaturedRun {

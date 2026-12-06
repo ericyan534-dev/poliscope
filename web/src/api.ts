@@ -6,11 +6,27 @@ import type {
   BillSummary,
   FeaturedRun,
   InfluenceReport,
+  Ld203Summary,
+  MemberProfile,
+  OrgHit,
+  OrgProfile,
+  RollCall,
+  RulesReport,
   SectionDiff,
   StatusReport,
   VersionChange,
   VersionsReport,
 } from '../../shared/types.ts';
+
+export interface MemberHit {
+  bioguide: string;
+  name: string;
+  party: string | null;
+  state: string | null;
+  district: string | null;
+  chamber: string | null;
+  current: boolean;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -50,6 +66,16 @@ export const api = {
     ),
   search: (q: string, signal?: AbortSignal) =>
     getJson<{ hits: (BillSummary & { why: string })[] }>(`/api/search?q=${encodeURIComponent(q)}`, signal),
+  votes: (id: string, signal?: AbortSignal) => getJson<{ billId: string; votes: RollCall[] }>(`/api/bills/${id}/votes`, signal),
+  rules: (id: string, signal?: AbortSignal) => getJson<{ billId: string; rules: RulesReport | null }>(`/api/bills/${id}/rules`, signal),
+  members: (q: string, signal?: AbortSignal) => getJson<{ hits: MemberHit[] }>(`/api/members?q=${encodeURIComponent(q)}`, signal),
+  member: (id: string, cycle: number | null, signal?: AbortSignal) =>
+    getJson<MemberProfile>(`/api/members/${id}${cycle ? `?cycle=${cycle}` : ''}`, signal),
+  orgs: (q: string, signal?: AbortSignal) => getJson<{ hits: OrgHit[] }>(`/api/orgs?q=${encodeURIComponent(q)}`, signal),
+  org: (name: string, from: number, to: number, signal?: AbortSignal) =>
+    getJson<OrgProfile>(`/api/orgs/profile?name=${encodeURIComponent(name)}&from=${from}&to=${to}`, signal),
+  firm: (id: number, year: number, signal?: AbortSignal) =>
+    getJson<Ld203Summary>(`/api/registrants/${id}/contributions?year=${year}`, signal),
   featured: (slug: string, signal?: AbortSignal) => getJson<FeaturedRun>(`/featured/${slug}.json`, signal),
 };
 

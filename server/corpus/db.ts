@@ -1,4 +1,5 @@
 // The read-only bill index: SQLite with FTS5 for BM25, plus 8-bit embeddings held in memory.
+import { stateCode } from '../../shared/states.ts';
 import Database from 'better-sqlite3';
 import type { BillStatus, BillSummary, BillType, Member } from '../../shared/types.ts';
 import { billPageUrl, nameCase } from '../lib/bills.ts';
@@ -270,6 +271,14 @@ export class Corpus {
 
   searchPeople(q: string, limit = 12): PersonRow[] {
     if (!this.hasTable('people')) return [];
+    const state = stateCode(q);
+    if (state) {
+      return this.db
+        .prepare(
+          "SELECT * FROM people WHERE state = ? AND current = 1 ORDER BY chamber DESC, CAST(district AS INTEGER), name",
+        )
+        .all(state) as PersonRow[];
+    }
     const words = q.toLowerCase().split(/\s+/).filter((w) => w.length > 1).slice(0, 4);
     if (words.length === 0) return [];
     const where = words.map(() => 'lower(name) LIKE ?').join(' AND ');
@@ -295,7 +304,7 @@ export class Corpus {
       .get(bioguide) as { n: number; laws: number | null; passed: number | null };
     const rows = this.db
       .prepare(
-        "SELECT * FROM bills WHERE json_extract(sponsor, '$.bioguideId') = ? ORDER BY status_rank DESC, latest_action_date DESC LIMIT ?",
+        "SELECT * FROM bills WHERE json_extract(sponsor, '$.bioguideId') = ? ORDER BY status_rank DESC, type IN ('hres', 'sres', 'hconres', 'sconres'), latest_action_date DESC LIMIT ?",
       )
       .all(bioguide, limit) as BillRow[];
     return { count: counts.n, laws: counts.laws ?? 0, passed: counts.passed ?? 0, bills: rows.map(toBill) };
@@ -310,10 +319,15 @@ export class Corpus {
           `SELECT p.cmte_id AS cmteId, coalesce(f.name, p.cmte_id) AS name, f.connected_org AS connectedOrg, sum(p.total) AS total, sum(p.n) AS count
            FROM member_pacs p LEFT JOIN fec_committees f ON f.cmte_id = p.cmte_id
            WHERE p.cycle = ? AND p.cand_id IN (${candIds.map(() => '?').join(',')})
-           GROUP BY p.cmte_id ORDER BY total DESC LIMIT ?`,
+           GROUP BY p.cmte_id HAVING sum(p.total) > 0 ORDER BY total DESC LIMIT ?`,
         )
         .all(cycle, ...candIds, limit) as { cmteId: string; name: string; connectedOrg: string | null; total: number; count: number }[]
     );
+  }
+
+  memberCount(): number {
+    if (!this.hasTable('people')) return 0;
+    return (this.db.prepare('SELECT count(*) AS n FROM people').get() as { n: number }).n;
   }
 
   fecCycles(): number[] {

@@ -27,7 +27,13 @@ export function Layout({ children }: { children: ReactNode }) {
             <NavLink to="/" end>
               Ask
             </NavLink>
-            <NavLink to="/about">How it works</NavLink>
+            <NavLink to="/members">Members</NavLink>
+            <NavLink to="/lobbying">Lobbying</NavLink>
+            <NavLink to="/following">Following</NavLink>
+            <NavLink to="/about">
+              <span className="wide-only">How it works</span>
+              <span className="narrow-only">About</span>
+            </NavLink>
           </nav>
         </div>
       </header>
@@ -36,7 +42,11 @@ export function Layout({ children }: { children: ReactNode }) {
       </main>
       <footer className="foot">
         <div className="foot-row">
-          <span>Built in Boston from GovInfo, Congress.gov, lda.gov and FEC records, 117th to 119th Congress.</span>
+          <span>
+            Bills of the 113th to 119th Congress (2013 to today) from GovInfo and Congress.gov; roll calls from the House
+            Clerk and the Senate; lobbying reports from 1999 at lda.gov; campaign money for 2014 to 2026 from the FEC; rules
+            from the Federal Register. Built in Boston.
+          </span>
           <a href="https://liqianyan.com">by Liqian (Eric) Yan · liqianyan.com</a>
         </div>
       </footer>

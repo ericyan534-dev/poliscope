@@ -1,61 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Failure, Loading, useLoad } from '../components/Load.tsx';
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { BillDetail, ChangedSection, InfluenceReport, SectionDiff, VersionChange } from '../../../shared/types.ts';
-import { api, ApiError } from '../api.ts';
+import { api } from '../api.ts';
 import { MoneyFlow } from '../components/MoneyFlow.tsx';
+import { VotesList } from '../components/Votes.tsx';
+import { isSaved, saveBill, touchSaved, unsaveBill } from '../lib/saved.ts';
 import { LINE_NAME, RouteMap } from '../components/RouteMap.tsx';
 import { Thread } from '../components/Thread.tsx';
 import { longDate, lowerFirst, memberLine, money, ordinal, plainVersion } from '../lib/format.ts';
 import { currentStation, routeOf, type Station } from '../lib/route.ts';
 import { rememberBill } from '../lib/recent.ts';
-
-type Load<T> = { state: 'loading' } | { state: 'ok'; data: T } | { state: 'error'; message: string };
-
-/** Loads data for a set of keys; a result for older keys reads as loading, so nothing stale shows. */
-function useLoad<T>(fn: (signal: AbortSignal) => Promise<T>, deps: string[]): Load<T> {
-  const key = deps.join('|');
-  const [s, setS] = useState<{ key: string; value: Load<T> } | null>(null);
-  useEffect(() => {
-    const c = new AbortController();
-    fn(c.signal).then(
-      (data) => setS({ key, value: { state: 'ok', data } }),
-      (err: Error) => {
-        if (err.name !== 'AbortError') {
-          setS({ key, value: { state: 'error', message: err instanceof ApiError ? err.message : 'Something went wrong.' } });
-        }
-      },
-    );
-    return () => c.abort();
-    // fn closes over the same keys that make up `key`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  return s && s.key === key ? s.value : { state: 'loading' };
-}
-
-function Failure({ message }: { message: string }) {
-  return (
-    <div className="error" role="alert">
-      <span className="bullet fill c-pres" aria-hidden="true" />
-      <span>
-        <strong>This part could not load.</strong>
-        {message}
-      </span>
-    </div>
-  );
-}
-
-function Loading({ what }: { what: string }) {
-  return (
-    <div>
-      <p className="section-sub">{what}</p>
-      <div className="skeleton" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-      </div>
-    </div>
-  );
-}
 
 const EXPLAIN: Record<Station['id'], string> = {
   introduced: 'A member files the bill and it receives its number. Most bills go no further than this stop.',
@@ -75,6 +30,7 @@ export function BillPage() {
   useEffect(() => {
     if (loaded) {
       rememberBill({ id: loaded.id, citation: loaded.citation, congress: loaded.congress, title: loaded.title, status: loaded.status });
+      touchSaved(loaded);
     }
   }, [loaded]);
 
@@ -106,7 +62,14 @@ export function BillPage() {
         </p>
         <ul className="bill-meta">
           <li>
-            Sponsor <strong className="nowrap">{memberLine(b.sponsor)}</strong>
+            Sponsor{' '}
+            {b.sponsor ? (
+              <Link to={`/member/${b.sponsor.bioguideId}`} className="nowrap strong-link">
+                {memberLine(b.sponsor)}
+              </Link>
+            ) : (
+              <strong>{memberLine(b.sponsor)}</strong>
+            )}
           </li>
           <li>
             Status <strong>{b.status}</strong>
@@ -116,12 +79,14 @@ export function BillPage() {
             Cosponsors <strong>{b.cosponsorCount}</strong>
           </li>
         </ul>
+        <SaveButton bill={b} />
       </header>
       <Route bill={b} />
       <nav className="tabs" aria-label="Bill record">
         <NavLink to={`/bill/${b.id}`} end>
           The record
         </NavLink>
+        <NavLink to={`/bill/${b.id}/votes`}>Votes</NavLink>
         <NavLink to={`/bill/${b.id}/changes`}>
           What changed
           <span className="sr-only"> between versions</span>
@@ -132,7 +97,15 @@ export function BillPage() {
         </NavLink>
       </nav>
       <div className="tab-body">
-        {tab === 'changes' ? <Changes bill={b} /> : tab === 'money' ? <Money bill={b} /> : <Record bill={b} />}
+        {tab === 'changes' ? (
+          <Changes bill={b} />
+        ) : tab === 'money' ? (
+          <Money bill={b} />
+        ) : tab === 'votes' ? (
+          <Votes bill={b} />
+        ) : (
+          <Record bill={b} />
+        )}
       </div>
       <Thread key={b.id} billId={b.id} billCitation={b.citation} />
     </div>
@@ -185,6 +158,28 @@ function Route({ bill }: { bill: BillDetail }) {
               ? EXPLAIN[st.id]
               : `This stop is still ahead of ${bill.citation}. ${EXPLAIN[st.id]}`}
           </p>
+          {st.id === 'committee' && bill.committees.length > 0 && (
+            <ul className="station-committees" aria-label="Committees that handled the bill">
+              {bill.committees.slice(0, 6).map((c) => (
+                <li key={c.code}>
+                  <strong>
+                    {c.chamber} {c.name.replace(/ Committee$/, '')}
+                  </strong>
+                  <span>
+                    {c.activities
+                      .slice(-2)
+                      .map((a) => `${a.name.toLowerCase()} ${longDate(a.date)}`)
+                      .join('; ')}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {st.id === 'law' && bill.law && st.reached && (
+            <p className="explain">
+              <Link to={`/bill/${bill.id}#rules`}>See the rules agencies have published under Pub. L. No. {bill.law}</Link>
+            </p>
+          )}
           {st.versions.length > 0 && (
             <div className="station-versions">
               {st.versions.map((v) => {
@@ -246,6 +241,7 @@ function Record({ bill: b }: { bill: BillDetail }) {
   const actions = [...b.actions].reverse();
   const shown = all ? actions : actions.slice(0, 8);
   return (
+    <>
     <div className="overview">
       <section className="panel">
         <h2>What the bill does</h2>
@@ -275,6 +271,7 @@ function Record({ bill: b }: { bill: BillDetail }) {
           </a>
         </div>
       </section>
+      <div className="stack">
       <section className="panel">
         <h2>Every action, latest first</h2>
         {b.source.freshness && <p className="section-sub">{b.source.freshness}.</p>}
@@ -300,7 +297,166 @@ function Record({ bill: b }: { bill: BillDetail }) {
           </a>
         </div>
       </section>
+      <Paperwork bill={b} />
+      </div>
     </div>
+    {b.law && <Rules bill={b} />}
+    </>
+  );
+}
+
+/** Committees, their reports and the Congressional Budget Office's estimates of cost. */
+function Paperwork({ bill: b }: { bill: BillDetail }) {
+  const [allCbo, setAllCbo] = useState(false);
+  if (b.committees.length === 0 && b.reports.length === 0 && b.costEstimates.length === 0) return null;
+  const cbo = [...b.costEstimates].reverse();
+  const shown = allCbo ? cbo : cbo.slice(0, 4);
+  return (
+    <section className="panel" aria-labelledby="paper-title">
+      <h2 id="paper-title">Committees, reports and cost</h2>
+      {b.committees.length > 0 && (
+        <ul className="plain-list">
+          {b.committees.map((c) => (
+            <li key={c.code}>
+              <strong>
+                {c.chamber} {c.name}
+              </strong>
+              <span className="sub">
+                {c.activities.map((a) => `${a.name} ${longDate(a.date)}`).join('; ')}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {b.reports.length > 0 && (
+        <p className="law-text small">
+          Committee {b.reports.length === 1 ? 'report' : 'reports'}:{' '}
+          {b.reports.map((r, i) => (
+            <span key={r.citation}>
+              {i > 0 && ', '}
+              <a href={r.url} target="_blank" rel="noreferrer">
+                {r.citation.replace(',', ', ')}
+              </a>
+            </span>
+          ))}
+          .
+        </p>
+      )}
+      {cbo.length > 0 && (
+        <>
+          <h3 className="mini-head">Cost estimates by the Congressional Budget Office ({cbo.length})</h3>
+          <ul className="plain-list">
+            {shown.map((e) => (
+              <li key={e.url + e.date}>
+                <a href={e.url} target="_blank" rel="noreferrer">
+                  {e.title}
+                </a>
+                <span className="sub">
+                  {longDate(e.date)}
+                  {e.description ? `. ${e.description}` : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {cbo.length > 4 && (
+            <button className="chip show-all" type="button" onClick={() => setAllCbo((v) => !v)}>
+              {allCbo ? 'Show the latest four' : `Show all ${cbo.length} estimates`}
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Federal Register documents citing the public law: how agencies carried it out. */
+function Rules({ bill }: { bill: BillDetail }) {
+  const r = useLoad((s) => api.rules(bill.id, s), [bill.id]);
+  const ready = r.state !== 'loading';
+  useEffect(() => {
+    if (ready && window.location.hash === '#rules') document.getElementById('rules')?.scrollIntoView({ block: 'start' });
+  }, [ready]);
+  return (
+    <section className="panel rules" id="rules" aria-labelledby="rules-title">
+      <h2 id="rules-title">
+        <span className="roundel r-president" aria-hidden="true">
+          L
+        </span>
+        After it became law: rules under Pub. L. No. {bill.law}
+      </h2>
+      {r.state === 'loading' ? (
+        <Loading what="Searching the Federal Register…" />
+      ) : r.state === 'error' ? (
+        <Failure message={r.message} />
+      ) : !r.data.rules || r.data.rules.mentions === 0 ? (
+        <p className="law-text">The Federal Register has published no document that cites Pub. L. No. {bill.law} by number.</p>
+      ) : (
+        <>
+          <p className="change-sentence">
+            {r.data.rules.mentions.toLocaleString('en-US')} Federal Register documents cite Pub. L. No. {bill.law}:{' '}
+            {r.data.rules.finalRules} final rules, {r.data.rules.proposedRules} proposed rules and{' '}
+            {(r.data.rules.mentions - r.data.rules.finalRules - r.data.rules.proposedRules).toLocaleString('en-US')} notices
+            and other documents. The latest rules come first.
+          </p>
+          <div className="table-wrap">
+            <table className="ledger">
+              <thead>
+                <tr>
+                  <th>Published</th>
+                  <th>Document</th>
+                  <th>Agency</th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.data.rules.rules.map((d) => (
+                  <tr key={d.number}>
+                    <td className="nowrap">{longDate(d.date)}</td>
+                    <td>
+                      <a href={d.url} target="_blank" rel="noreferrer">
+                        {d.title}
+                      </a>
+                      <span className="sub">{d.type === 'Rule' ? 'Final rule' : d.type}</span>
+                    </td>
+                    <td>{d.agency}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="link-row">
+            <a href={r.data.rules.searchUrl} target="_blank" rel="noreferrer">
+              All {r.data.rules.mentions.toLocaleString('en-US')} documents on FederalRegister.gov
+            </a>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function Votes({ bill }: { bill: BillDetail }) {
+  const v = useLoad((s) => api.votes(bill.id, s), [bill.id]);
+  if (v.state === 'loading') return <Loading what="Reading the roll calls from the House Clerk and the Senate…" />;
+  if (v.state === 'error') return <Failure message={v.message} />;
+  return <VotesList votes={v.data.votes} citation={bill.citation} />;
+}
+
+function SaveButton({ bill }: { bill: BillDetail }) {
+  const [saved, setSaved] = useState(() => isSaved(bill.id));
+  return (
+    <button
+      type="button"
+      className="chip save"
+      aria-pressed={saved}
+      onClick={() => {
+        if (saved) unsaveBill(bill.id);
+        else saveBill({ id: bill.id, citation: bill.citation, congress: bill.congress, title: bill.title, status: bill.status });
+        setSaved(!saved);
+      }}
+    >
+      <span className="save-mark" aria-hidden="true" />
+      {saved ? 'Following this bill' : 'Follow this bill'}
+    </button>
   );
 }
 
@@ -605,6 +761,10 @@ function Money({ bill }: { bill: BillDetail }) {
   return (
     <div>
       <MoneyFlow report={r} citation={bill.citation} />
+      <p className="ledger-note">
+        Open a client to see everything it lobbied on, or a lobbying firm to see the campaign contributions it and its
+        lobbyists reported.
+      </p>
       <section className="panel" aria-labelledby="filings-title">
         <h2 id="filings-title">Every lobbying report that names {bill.citation}</h2>
         {!l.available ? (
@@ -634,8 +794,30 @@ function Money({ bill }: { bill: BillDetail }) {
                 <tbody>
                   {clients.map((c) => (
                     <tr key={c.client}>
-                      <td>{c.client}</td>
-                      <td>{c.registrants.join('; ')}</td>
+                      <td>
+                        <Link to={`/org?name=${encodeURIComponent(c.client)}`}>{c.client}</Link>
+                        {c.lobbyists.length > 0 && (
+                          <span className="sub">
+                            Lobbyists {c.lobbyists.slice(0, 3).map((x) => x.name).join(', ')}
+                            {c.lobbyists.length > 3 ? ` and ${c.lobbyists.length - 3} more` : ''}
+                            {c.lobbyists.some((x) => x.coveredPosition)
+                              ? `; ${c.lobbyists.filter((x) => x.coveredPosition).length} disclosed a former government post`
+                              : ''}
+                          </span>
+                        )}
+                      </td>
+                      <td>
+                        {c.registrants.map((name, i) => (
+                          <span key={name}>
+                            {i > 0 && '; '}
+                            {c.registrantIds[i] ? (
+                              <Link to={`/firm/${c.registrantIds[i]}?year=${Math.max(2008, Math.min(...c.filings.map((f) => f.year)))}`}>{name}</Link>
+                            ) : (
+                              name
+                            )}
+                          </span>
+                        ))}
+                      </td>
                       <td className="n">{c.filings.length}</td>
                       <td className="n">{money(c.total)}</td>
                       <td>
@@ -685,7 +867,7 @@ function Money({ bill }: { bill: BillDetail }) {
               {rows.map((row) => (
                 <tr key={row.member.bioguideId}>
                   <td>
-                    {row.member.name}
+                    <Link to={`/member/${row.member.bioguideId}`}>{row.member.name}</Link>
                     <span className="sub">
                       {row.role} · <span className="nowrap">{memberLine(row.member).replace(/^.*\(/, '(')}</span>
                       {row.cycle !== r.finance.cycle ? ` · figures from the ${row.cycle} cycle` : ''}

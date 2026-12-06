@@ -1,0 +1,354 @@
+import { useEffect, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import type { OrgProfile } from '../../../shared/types.ts';
+import { api } from '../api.ts';
+import { Failure, Loading, useLoad } from '../components/Load.tsx';
+import { money } from '../lib/format.ts';
+
+const THIS_YEAR = new Date().getFullYear();
+
+/** Find an organisation that hired lobbyists or lobbied for itself. */
+export function LobbyingPage() {
+  const [params, setParams] = useSearchParams();
+  const q = params.get('q') ?? '';
+  const [text, setText] = useState(q);
+  useEffect(() => setText(q), [q]);
+  return (
+    <div className="wrap find">
+      <header className="find-head">
+        <h1>Who lobbies Congress</h1>
+        <p className="lede">
+          Look up a company, trade group or union by name. Its page shows what it lobbied on each year from the reports filed
+          under the Lobbying Disclosure Act since 1999, the bills those reports name and the firms it hired.
+        </p>
+        <form
+          className="find-form"
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (text.trim().length >= 2) setParams({ q: text.trim() });
+          }}
+        >
+          <label htmlFor="org-q" className="sr-only">
+            Organisation name
+          </label>
+          <input
+            id="org-q"
+            type="search"
+            placeholder="An organisation, such as Pfizer or National Rifle Association"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            autoComplete="off"
+          />
+          <button className="btn" type="submit">
+            Find
+          </button>
+        </form>
+      </header>
+      {q ? (
+        <OrgResults q={q} />
+      ) : (
+        <section className="panel">
+          <h2>Start from a bill</h2>
+          <p className="law-text">
+            Every bill’s <strong>Lobbying and money</strong> tab lists the clients whose reports name it. Try the{' '}
+            <Link to="/bill/118-hr-7521/money">TikTok bill, H.R. 7521</Link> or the{' '}
+            <Link to="/bill/117-hr-4346/money">CHIPS and Science Act</Link>.
+          </p>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function OrgResults({ q }: { q: string }) {
+  const r = useLoad((s) => api.orgs(q, s), [q]);
+  if (r.state === 'loading') return <Loading what="Searching lobbying clients at lda.gov…" />;
+  if (r.state === 'error') return <Failure message={r.message} />;
+  if (r.data.hits.length === 0) {
+    return (
+      <section className="panel">
+        <h2>No lobbying client matches “{q}”</h2>
+        <p className="law-text">Clients are filed under their legal names. Try a shorter part of the name, such as one word.</p>
+      </section>
+    );
+  }
+  return (
+    <ul className="member-cards">
+      {r.data.hits.map((h) => (
+        <li key={h.name}>
+          <Link to={`/org?name=${encodeURIComponent(h.name)}`} className="recent-card">
+            <span className="cit">
+              <span className="bullet fill c-lobby" aria-hidden="true" />
+              Lobbying client{h.state ? `, ${h.state}` : ''}
+            </span>
+            <span className="title">{h.name}</span>
+            <span className="meta">
+              {h.description ? h.description.slice(0, 120) : `${h.ids.length} ${h.ids.length === 1 ? 'registration' : 'registrations'} at lda.gov`}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** One organisation's lobbying across years. */
+export function OrgPage() {
+  const [params, setParams] = useSearchParams();
+  const name = params.get('name') ?? '';
+  const to = Math.min(THIS_YEAR, Number(params.get('to')) || THIS_YEAR);
+  const from = Math.max(1999, Number(params.get('from')) || to - 3);
+  const r = useLoad((s) => api.org(name, from, to, s), [name, String(from), String(to)]);
+  const setSpan = (f: number, t: number) => setParams({ name, from: String(f), to: String(t) }, { replace: true });
+  return (
+    <div className="wrap">
+      <header className="bill-head member-head">
+        <p className="cit">
+          <span className="roundel r-lobby" aria-hidden="true">
+            L
+          </span>
+          Lobbying client
+        </p>
+        <h1>{r.state === 'ok' ? r.data.name : name}</h1>
+        <div className="filters" role="group" aria-label="Years shown">
+          {[
+            [to - 3, to, 'Last four years'],
+            [Math.max(1999, from - 4), from - 1, 'The four years before'],
+          ].map(([f, t, label]) => (
+            <button
+              key={String(label)}
+              type="button"
+              className="chip"
+              disabled={Number(t) < 1999}
+              aria-pressed={from === f && to === t}
+              onClick={() => setSpan(Number(f), Number(t))}
+            >
+              {label}
+            </button>
+          ))}
+          <span className="section-sub">
+            Showing {from} to {to}
+          </span>
+        </div>
+      </header>
+      {r.state === 'loading' ? (
+        <Loading what={`Reading every lobbying report filed for this client from ${from} to ${to}…`} />
+      ) : r.state === 'error' ? (
+        <Failure message={r.message} />
+      ) : (
+        <OrgBody p={r.data} />
+      )}
+    </div>
+  );
+}
+
+function OrgBody({ p }: { p: OrgProfile }) {
+  if (p.filingCount === 0) {
+    return (
+      <section className="panel">
+        <h2>No reports in these years</h2>
+        <p className="law-text">
+          No lobbying report filed from {p.years.at(-1)} to {p.years[0]} names {p.name} as the client. Try the four years
+          before.
+        </p>
+      </section>
+    );
+  }
+  const maxIssue = p.issues[0]?.count ?? 1;
+  return (
+    <>
+      {!p.complete && (
+        <p className="ledger-note">The lobbying database was slow, so this page shows the reports it returned in time.</p>
+      )}
+      <div className="overview">
+        <section className="panel" aria-labelledby="bills-title">
+          <h2 id="bills-title">Bills its reports name</h2>
+          {p.bills.length === 0 ? (
+            <p className="law-text">Its reports describe issues in general terms and name no bill by number.</p>
+          ) : (
+            <>
+              <p className="ledger-note">Bill numbers written in the reports’ issue descriptions, most often named first.</p>
+              <ul className="plain-list">
+                {p.bills.map((b) => (
+                  <li key={b.id}>
+                    <Link to={`/bill/${b.id}/money`}>{b.citation ?? b.id}</Link>
+                    {b.title && <span className="title-line">{b.title}</span>}
+                    <span className="sub">
+                      Named in {b.filings} {b.filings === 1 ? 'activity' : 'activities'}, {b.years.join(', ')}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+        <div className="stack">
+          <section className="panel" aria-labelledby="years-title">
+            <h2 id="years-title">Reports by year</h2>
+            <div className="table-wrap">
+              <table className="ledger">
+                <thead>
+                  <tr>
+                    <th>Year</th>
+                    <th className="n">Reports</th>
+                    <th className="n">Sum as filed</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {p.byYear.map((y) => (
+                    <tr key={y.year}>
+                      <td>{y.year}</td>
+                      <td className="n">{y.filings}</td>
+                      <td className="n">{money(y.total)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="ledger-note">
+              A firm reports its income from the client and the client reports its own lobbying expenses, so the two can
+              overlap within a year.
+            </p>
+          </section>
+          <section className="panel" aria-labelledby="issues-title">
+            <h2 id="issues-title">Issues</h2>
+            <ul className="issue-bars">
+              {p.issues.map((i) => (
+                <li key={i.issue}>
+                  <span>{i.issue}</span>
+                  <span className="hbar lobby" style={{ width: `${Math.max(4, (i.count / maxIssue) * 100)}%` }} aria-hidden="true" />
+                  <span className="n">{i.count}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="panel" aria-labelledby="firms-title">
+            <h2 id="firms-title">Who filed</h2>
+            <ul className="plain-list">
+              {p.registrants.map((r) => (
+                <li key={r.name}>
+                  {r.name}
+                  <span className="sub">
+                    {r.filings} {r.filings === 1 ? 'report' : 'reports'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      </div>
+      <section className="panel" aria-labelledby="recent-title">
+        <h2 id="recent-title">Latest reports</h2>
+        <div className="table-wrap">
+          <table className="ledger">
+            <thead>
+              <tr>
+                <th>Period</th>
+                <th>Filed by</th>
+                <th className="n">Amount</th>
+                <th>Report</th>
+              </tr>
+            </thead>
+            <tbody>
+              {p.recent.map((f) => (
+                <tr key={f.url}>
+                  <td>
+                    {f.period.replace(/\s*\(.*\)$/, '')} {f.year}
+                  </td>
+                  <td>{f.registrant}</td>
+                  <td className="n">{f.amount === null ? 'Under $5,000 or none' : money(f.amount)}</td>
+                  <td>
+                    <a href={f.url} target="_blank" rel="noreferrer" aria-label={`Report for ${f.period} ${f.year} by ${f.registrant} at lda.gov`}>
+                      lda.gov
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </>
+  );
+}
+
+/** A lobbying firm's LD-203 reports: the campaign contributions it and its lobbyists disclosed. */
+export function FirmPage() {
+  const { id = '' } = useParams();
+  const [params, setParams] = useSearchParams();
+  const year = Math.min(THIS_YEAR, Math.max(2008, Number(params.get('year')) || THIS_YEAR - 1));
+  const r = useLoad((s) => api.firm(Number(id), year, s), [id, String(year)]);
+  return (
+    <div className="wrap">
+      <header className="bill-head member-head">
+        <p className="cit">
+          <span className="roundel r-money" aria-hidden="true">
+            $
+          </span>
+          Lobbying firm’s contribution reports
+        </p>
+        <h1>{r.state === 'ok' && r.data.registrant ? r.data.registrant : 'Lobbying firm'}</h1>
+        <p className="lede-small">
+          Twice a year every registered lobbying firm, and each of its lobbyists, files an LD-203 report listing the
+          contributions they made to candidates, PACs and events honouring members of Congress.
+        </p>
+        <div className="filters" role="group" aria-label="Year">
+          {Array.from({ length: 6 }, (_, i) => THIS_YEAR - i).map((y) => (
+            <button key={y} type="button" className="chip" aria-pressed={y === year} onClick={() => setParams({ year: String(y) }, { replace: true })}>
+              {y}
+            </button>
+          ))}
+        </div>
+      </header>
+      {r.state === 'loading' ? (
+        <Loading what={`Reading the firm’s ${year} contribution reports at lda.gov…`} />
+      ) : r.state === 'error' ? (
+        <Failure message={r.message} />
+      ) : r.data.reports === 0 ? (
+        <section className="panel">
+          <h2>No reports for {year}</h2>
+          <p className="law-text">The firm filed no LD-203 report for {year}. Pick another year.</p>
+        </section>
+      ) : (
+        <section className="panel" aria-labelledby="payees-title">
+          <h2 id="payees-title">Who they gave to in {year}</h2>
+          <p className="change-sentence">
+            {r.data.reports} reports for {year}; {r.data.reportsWithContributions} list contributions, {r.data.contributions}{' '}
+            in all, totalling {money(r.data.total)}.
+            {r.data.complete ? '' : ' The database was slow, so this covers the reports it returned in time.'}
+          </p>
+          {r.data.payees.length > 0 && (
+            <div className="table-wrap">
+              <table className="ledger">
+                <thead>
+                  <tr>
+                    <th>Paid to</th>
+                    <th>In honour of</th>
+                    <th className="n">Contributions</th>
+                    <th className="n">Sum</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {r.data.payees.map((p) => (
+                    <tr key={p.payee}>
+                      <td>
+                        <a href={p.reportUrl} target="_blank" rel="noreferrer" aria-label={`A report listing ${p.payee} at lda.gov`}>
+                          {p.payee}
+                        </a>
+                      </td>
+                      <td>{p.honorees.join('; ') || <span className="sub">None named</span>}</td>
+                      <td className="n">{p.count}</td>
+                      <td className="n">{money(p.total)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {r.data.payees.length === 25 && <p className="ledger-note">The 25 largest payees are shown.</p>}
+        </section>
+      )}
+    </div>
+  );
+}

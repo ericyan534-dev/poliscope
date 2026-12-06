@@ -247,7 +247,7 @@ export function parseBillStatus(xml: string): ParsedBill {
   }));
   const reports = arr(obj(bill.committeeReports).committeeReport)
     .map((r) => str(r.citation))
-    .filter(Boolean)
+    .filter((c, i, all) => c && all.indexOf(c) === i)
     .map((citation) => ({ citation, url: reportUrl(citation) }));
   const costEstimates = arr(obj(bill.cboCostEstimates).item)
     .map((e) => ({ title: str(e.title), date: str(e.pubDate).slice(0, 10), description: str(e.description), url: str(e.url) }))

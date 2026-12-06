@@ -107,6 +107,8 @@ export function createApp(cfg: AppConfig) {
         congresses: cfg.corpus.congresses(),
         byCongress: cfg.corpus.countsByCongress(),
         builtAt: cfg.corpus.meta('built_at'),
+        members: cfg.corpus.memberCount(),
+        fecCycles: cfg.corpus.fecCycles(),
       },
     };
     res.json(report);

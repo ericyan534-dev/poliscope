@@ -89,6 +89,14 @@ describe('members', () => {
     expect(res.body.hits[0]).toMatchObject({ bioguide: 'S001196', chamber: 'House', state: 'NY' });
   });
 
+  it('lists a state’s current delegation, senators first', async () => {
+    const hits = (await request(app()).get('/api/members?q=Massachusetts')).body.hits as { chamber: string; state: string; current: boolean }[];
+    expect(hits.length).toBe(11);
+    expect(hits.slice(0, 2).every((h) => h.chamber === 'Senate')).toBe(true);
+    expect(hits.every((h) => h.state === 'MA' && h.current)).toBe(true);
+    expect((await request(app()).get('/api/members?q=ma')).body.hits.length).toBe(11);
+  });
+
   it('profiles a member with committees, sponsored bills and the committees that gave to the campaign', async () => {
     const res = await request(app()).get('/api/members/K000391');
     const m = res.body as MemberProfile;

@@ -18,9 +18,19 @@ interface HeroRoute {
 
 const SOURCES = [
   ['GovInfo', 'Every bill’s status file and every published text, from the Government Publishing Office. PoliScope compares the texts section by section.'],
-  ['Congress.gov', 'Bill pages, action histories and cosponsor lists that answers link to, and the latest action on bills in the current Congress.'],
-  ['Senate lobbying disclosures', 'Quarterly LD-2 reports at lda.gov whose issue descriptions name the bill.'],
-  ['Federal Election Commission', 'Campaign receipts of each sponsor and cosponsor in the bill’s election cycle.'],
+  ['Congress.gov', 'Bill pages, action histories, committee reports and cosponsor lists that answers link to, and the latest action on bills in the current Congress.'],
+  ['House Clerk and Senate roll calls', 'How each member voted on a bill’s passage, read from each chamber’s own vote record.'],
+  ['Senate lobbying disclosures', 'LD-2 activity reports at lda.gov since 1999, and the LD-203 contribution reports lobbyists file twice a year.'],
+  ['Federal Election Commission', 'Campaign receipts of every member since 2014, and the PACs and committees that gave to each campaign.'],
+  ['Federal Register', 'Rules and notices agencies published that cite a bill’s public law.'],
+  ['Congressional Budget Office', 'Cost estimates for bills, as listed in each bill’s status file.'],
+  ['congress-legislators', 'Members’ terms, ids and current committee seats, kept by the unitedstates project.'],
+] as const;
+
+const WAYS = [
+  ['/following', 'house', 'Follow a bill', 'Keep the bills you care about in one list and see which have moved since you last looked.'],
+  ['/members', 'senate', 'Look up your member', 'Type your state to see who represents you, the bills they sponsored and who funds their campaigns.'],
+  ['/lobbying', 'lobby', 'See who lobbies', 'Find a company or group and the bills its lobbying reports name, year by year since 1999.'],
 ] as const;
 
 export function Home() {
@@ -150,17 +160,48 @@ export function Home() {
         </div>
       </section>
 
-      {status && (
-        <dl className="facts-strip" aria-label="What the index holds">
-          {status.corpus.byCongress.map((c) => (
-            <div key={c.congress}>
-              <dt>{ordinal(c.congress)} Congress</dt>
-              <dd>{c.bills.toLocaleString('en-US')}</dd>
-            </div>
+      <section className="ways" aria-labelledby="ways-title">
+        <h2 id="ways-title" className="section-title">
+          Three more ways in
+        </h2>
+        <ul>
+          {WAYS.map(([to, line, title, what]) => (
+            <li key={to}>
+              <Link to={to} className="way">
+                <span className={`roundel r-${line}`} aria-hidden="true">
+                  {title[0]}
+                </span>
+                <strong>{title}</strong>
+                <span>{what}</span>
+              </Link>
+            </li>
           ))}
+        </ul>
+      </section>
+
+      {status && (
+        <dl className="facts-strip" aria-label="What PoliScope covers">
           <div>
-            <dt>Bills and resolutions indexed</dt>
+            <dt>
+              Bills and resolutions, {ordinal(Math.min(...status.corpus.congresses))} to {ordinal(Math.max(...status.corpus.congresses))} Congress
+            </dt>
             <dd>{status.corpus.bills.toLocaleString('en-US')}</dd>
+          </div>
+          <div>
+            <dt>Members who served since 2013</dt>
+            <dd>{status.corpus.members.toLocaleString('en-US')}</dd>
+          </div>
+          <div>
+            <dt>Lobbying reports searchable from</dt>
+            <dd>1999</dd>
+          </div>
+          <div>
+            <dt>Election cycles of campaign money</dt>
+            <dd>
+              {status.corpus.fecCycles.length > 0
+                ? `${Math.min(...status.corpus.fecCycles)}–${Math.max(...status.corpus.fecCycles)}`
+                : 'None'}
+            </dd>
           </div>
         </dl>
       )}
@@ -170,7 +211,7 @@ export function Home() {
           Where the answers come from
         </h2>
         <p className="section-sub">
-          Four public sources. <Link to="/about">How answers are checked</Link>
+          Eight public sources. <Link to="/about">How answers are checked</Link>
         </p>
         <ul className="sources-list">
           {SOURCES.map(([name, what]) => (
