@@ -23,7 +23,7 @@ export function MemberPage() {
   if (m.state === 'loading') {
     return (
       <div className="wrap" style={{ paddingTop: 32 }}>
-        <Loading what="Reading the member’s record…" />
+        <Loading what="Reading the member’s record…" reserve={900} />
       </div>
     );
   }
@@ -161,7 +161,7 @@ function Sponsored({ p }: { p: MemberProfile }) {
             </div>
           )}
           {first.state === 'loading' ? (
-            <Loading what="Reading the member’s bills…" />
+            <Loading what="Reading the member’s bills…" reserve={700} />
           ) : first.state === 'error' ? (
             <Failure message={first.message} onRetry={first.retry} />
           ) : (
@@ -242,7 +242,7 @@ function VotesCast({ p }: { p: MemberProfile }) {
     <section className="panel" aria-labelledby="votes-title">
       <h2 id="votes-title">How {last} voted on passing bills</h2>
       {r.state === 'loading' ? (
-        <Loading what="Reading the roll calls…" />
+        <Loading what="Reading the roll calls…" reserve={700} />
       ) : r.state === 'error' ? (
         <Failure message={r.message} onRetry={r.retry} />
       ) : !r.data.available ? (

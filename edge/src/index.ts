@@ -182,11 +182,38 @@ async function guarded(request: Request, env: Env, url: URL): Promise<Response> 
   }
 }
 
+/** A path that names a file: it has an extension, or it sits under the build's /assets/ folder. */
+export function looksLikeFile(pathname: string): boolean {
+  return pathname.startsWith("/assets/") || /\.[a-z0-9]{1,8}$/i.test(pathname.split("/").pop() ?? "");
+}
+
+/**
+ * Static files, with the app's own routes falling back to its page. A missing file answers 404, never the page:
+ * a browser asking for an old build file during a deploy must not cache HTML as script or style.
+ */
+async function assets(request: Request, env: Env, url: URL): Promise<Response> {
+  let res = await env.ASSETS.fetch(request);
+  if (res.status === 404) {
+    if (looksLikeFile(url.pathname)) {
+      return new Response("Not found\n", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+    }
+    res = await env.ASSETS.fetch(new Request(new URL("/index.html", url), request));
+  }
+  const type = res.headers.get("content-type") ?? "";
+  if (!type.startsWith("text/html")) return res;
+  // HTML is UTF-8, and no-transform keeps the CDN from injecting scripts the page's policy would block.
+  const out = new Response(res.body, res);
+  out.headers.set("content-type", "text/html; charset=utf-8");
+  const cache = out.headers.get("cache-control") ?? "public, max-age=0, must-revalidate";
+  if (!/no-transform/.test(cache)) out.headers.set("cache-control", `${cache}, no-transform`);
+  return out;
+}
+
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
     // Paths that reach the Worker but are not part of the API fall through to the static assets.
     const isApi = url.pathname.startsWith("/api/") || parseAllow(env.ALLOW).some((rule) => pathMatches(rule, url.pathname));
-    return isApi ? guarded(request, env, url) : env.ASSETS.fetch(request);
+    return isApi ? guarded(request, env, url) : assets(request, env, url);
   },
 } satisfies ExportedHandler<Env>;

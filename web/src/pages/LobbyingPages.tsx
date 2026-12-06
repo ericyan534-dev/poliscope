@@ -124,7 +124,7 @@ export function OrgPage() {
         </label>
       </header>
       {r.state === 'loading' ? (
-        <Loading what={`Reading every lobbying report filed for this client from ${from} to ${to}…`} />
+        <Loading what={`Reading every lobbying report filed for this client from ${from} to ${to}…`} reserve={900} />
       ) : r.state === 'error' ? (
         <Failure message={r.message} onRetry={r.retry} />
       ) : (
@@ -305,7 +305,7 @@ export function FirmPage() {
         </div>
       </header>
       {r.state === 'loading' ? (
-        <Loading what={`Reading the firm’s ${year} contribution reports at lda.gov…`} />
+        <Loading what={`Reading the firm’s ${year} contribution reports at lda.gov…`} reserve={700} />
       ) : r.state === 'error' ? (
         <Failure message={r.message} onRetry={r.retry} />
       ) : r.data.reports === 0 ? (

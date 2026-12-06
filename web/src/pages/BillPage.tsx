@@ -147,7 +147,7 @@ function BriefHead({ id }: { id: string }) {
         </header>
       )}
       <div style={{ paddingTop: b.state === 'ok' ? 8 : 32 }}>
-        <Loading what="Reading the bill’s full record on GovInfo: its route, texts, votes and actions…" />
+        <Loading what="Reading the bill’s full record on GovInfo: its route, texts, votes and actions…" reserve={900} />
       </div>
     </div>
   );
@@ -404,10 +404,11 @@ function Record({ bill: b }: { bill: BillDetail }) {
           </a>
         </div>
       </section>
-      <Crs bill={b} />
-      <Meetings bill={b} />
       <Paperwork bill={b} />
       <Related bill={b} />
+      {/* These two arrive after the record, so they sit last and push nothing the reader is looking at. */}
+      <Crs bill={b} />
+      <Meetings bill={b} />
       </div>
     </div>
     {b.law && <Rules bill={b} />}
@@ -633,7 +634,7 @@ function Rules({ bill }: { bill: BillDetail }) {
         After it became law: rules under Pub. L. No. {bill.law}
       </h2>
       {r.state === 'loading' ? (
-        <Loading what="Searching the Federal Register…" />
+        <Loading what="Searching the Federal Register…" reserve={400} />
       ) : r.state === 'error' ? (
         <Failure message={r.message} onRetry={r.retry} />
       ) : !r.data.rules || r.data.rules.mentions === 0 ? (
@@ -692,7 +693,7 @@ function Rules({ bill }: { bill: BillDetail }) {
 
 function Votes({ bill }: { bill: BillDetail }) {
   const v = useLoad((s) => api.votes(bill.id, s), [bill.id]);
-  if (v.state === 'loading') return <Loading what="Reading the roll calls from the House Clerk and the Senate…" />;
+  if (v.state === 'loading') return <Loading what="Reading the roll calls from the House Clerk and the Senate…" reserve={900} />;
   if (v.state === 'error') return <Failure message={v.message} onRetry={v.retry} />;
   return (
     <>
@@ -1044,7 +1045,7 @@ function Money({ bill }: { bill: BillDetail }) {
   const inf = useLoad((s) => api.influence(bill.id, s), [bill.id]);
   const [allClients, setAllClients] = useState(false);
   const [allMembers, setAllMembers] = useState(false);
-  if (inf.state === 'loading') return <Loading what="Searching Senate lobbying reports and FEC records…" />;
+  if (inf.state === 'loading') return <Loading what="Searching Senate lobbying reports and FEC records…" reserve={900} />;
   if (inf.state === 'error') return <Failure message={inf.message} onRetry={inf.retry} />;
   const r: InfluenceReport = inf.data;
   const l = r.lobbying;

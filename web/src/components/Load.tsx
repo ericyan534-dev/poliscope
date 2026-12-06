@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useEffect, useState } from 'react';
 import { ApiError } from '../api.ts';
 
@@ -43,9 +44,10 @@ export function Failure({ message, onRetry }: { message: string; onRetry?: () =>
   );
 }
 
-export function Loading({ what }: { what: string }) {
+/** A loading state that holds roughly the space of what replaces it, so the page does not jump. */
+export function Loading({ what, reserve }: { what: string; reserve?: number }) {
   return (
-    <div role="status" aria-busy="true">
+    <div role="status" aria-busy="true" className={reserve ? 'loading-block' : undefined} style={reserve ? ({ '--reserve': `${reserve}px` } as React.CSSProperties) : undefined}>
       <p className="section-sub">{what}</p>
       <div className="skeleton" aria-hidden="true">
         <span />

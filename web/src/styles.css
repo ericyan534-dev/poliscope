@@ -2701,6 +2701,8 @@ details.subs summary {
 }
 #root > main {
   flex: 1 0 auto;
+  /* The footer starts below the fold, so content arriving never pushes a visible footer away. */
+  min-height: 100vh;
 }
 details.state-list summary {
   cursor: pointer;
@@ -2737,4 +2739,8 @@ details.state-list[open] summary {
 .error .retry {
   margin-left: 10px;
   vertical-align: middle;
+}
+
+.loading-block {
+  min-height: var(--reserve, 320px);
 }
