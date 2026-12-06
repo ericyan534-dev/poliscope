@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS crs_reports (
   summary TEXT, url TEXT NOT NULL, pdf TEXT
 );
 CREATE TABLE IF NOT EXISTS crs_bills (report_id TEXT NOT NULL, bill_id TEXT NOT NULL, via TEXT NOT NULL, PRIMARY KEY (bill_id, report_id)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS crs_bills_by_report ON crs_bills(report_id);
 `;
 
 // Tables added by scripts/ingest-meetings.ts: committee hearings and markups that took up an indexed bill.

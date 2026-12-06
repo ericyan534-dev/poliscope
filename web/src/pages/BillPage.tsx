@@ -537,10 +537,11 @@ function Crs({ bill }: { bill: BillDetail }) {
   const shown = all ? list : list.slice(0, 3);
   return (
     <section className="panel" aria-labelledby="crs-title">
-      <h2 id="crs-title">Explained by the Congressional Research Service ({list.length})</h2>
+      <h2 id="crs-title">Reports by the Congressional Research Service ({list.length === 40 ? '40 most relevant' : list.length})</h2>
       <p className="ledger-note">
         Reports by Congress’s own nonpartisan researchers that name {bill.citation}
-        {bill.law ? ` or Pub. L. No. ${bill.law}` : ''}, latest first.
+        {bill.law ? ` or Pub. L. No. ${bill.law}` : ''}. Reports about this bill come first: those that share its title’s
+        words, then those that name the fewest bills.
         {r.data.coverage && !r.data.coverage.complete && r.data.coverage.listed > 0
           ? ` PoliScope has read ${num(r.data.coverage.fetched)} of the ${num(r.data.coverage.listed)} CRS reports so far; the rest are still being added, so more may appear here.`
           : ''}

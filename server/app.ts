@@ -358,7 +358,7 @@ export function createApp(cfg: AppConfig) {
       fail(res, 404, 'not_found', 'That bill id is not one PoliScope recognises.');
       return;
     }
-    res.json({ billId: id, available: cfg.corpus.hasTable('crs_bills'), reports: cfg.corpus.crsFor(id), coverage: crsCoverage(cfg.corpus) });
+    res.json({ billId: id, available: cfg.corpus.hasTable('crs_bills'), reports: cfg.corpus.crsFor(id, crsWords(cfg.corpus, id)), coverage: crsCoverage(cfg.corpus) });
   });
 
   app.get(
@@ -667,4 +667,10 @@ export function crsCoverage(corpus: Corpus): { completeAfter: string | null; com
   if (!raw) return { completeAfter: null, complete: false, listed: 0, fetched: 0 };
   const c = JSON.parse(raw) as { listed: number; fetched: number; completeAfter: string | null };
   return { completeAfter: c.completeAfter, complete: c.completeAfter === null, listed: c.listed, fetched: c.fetched };
+}
+
+/** Distinctive words of a bill's titles, to rank the CRS reports most about it first. */
+function crsWords(corpus: Corpus, id: string): string[] {
+  const b = corpus.byId(id);
+  return b ? titleWords(`${b.title} ${b.shortTitles.join(' ')}`).slice(0, 12) : [];
 }

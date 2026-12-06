@@ -135,6 +135,8 @@ export interface CrsReport {
   url: string;
   pdf: string | null;
   via: 'bill' | 'law';
+  /** How many indexed bills the report names; a report naming few bills is more likely about this one. */
+  refs?: number;
 }
 
 export interface MemberVoteRow {
@@ -439,14 +441,20 @@ export class Corpus {
   }
 
   /** CRS reports that name the bill or the public law it became. */
-  crsFor(billId: string): CrsReport[] {
+  crsFor(billId: string, titleWords: string[] = []): CrsReport[] {
     if (!this.hasTable('crs_bills')) return [];
-    return this.db
+    const rows = this.db
       .prepare(
-        `SELECT r.id, r.title, r.published, r.updated, r.status, r.kind, r.authors, r.summary, r.url, r.pdf, c.via
-         FROM crs_bills c JOIN crs_reports r ON r.id = c.report_id WHERE c.bill_id = ? ORDER BY r.updated DESC LIMIT 40`,
+        `SELECT r.id, r.title, r.published, r.updated, r.status, r.kind, r.authors, r.summary, r.url, r.pdf, c.via,
+                (SELECT count(*) FROM crs_bills x WHERE x.report_id = r.id) AS refs
+         FROM crs_bills c JOIN crs_reports r ON r.id = c.report_id WHERE c.bill_id = ?`,
       )
-      .all(billId) as CrsReport[];
+      .all(billId) as (CrsReport & { refs: number })[];
+    // Reports about this bill first: those whose title shares the bill's words, then those that name fewest bills.
+    const score = (r: CrsReport) => titleWords.filter((w) => `${r.title} ${r.summary ?? ''}`.toLowerCase().includes(w)).length;
+    return rows
+      .sort((a, b) => score(b) - score(a) || a.refs - b.refs || (b.updated ?? '').localeCompare(a.updated ?? ''))
+      .slice(0, 40);
   }
 
   /** A member's votes on passing bills and resolutions, with counts by how they voted. */

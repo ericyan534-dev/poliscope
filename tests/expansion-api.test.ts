@@ -175,3 +175,11 @@ describe('a large bill’s page', () => {
     expect((await request(app()).get('/api/bills/99-hr-1/brief')).status).toBe(404);
   });
 });
+
+describe('CRS reports on a bill', () => {
+  it('puts the reports about the bill first', async () => {
+    const res = await request(app()).get('/api/bills/117-hr-5376/crs');
+    expect(res.body.reports.length).toBeGreaterThan(0);
+    expect(res.body.reports[0].title).toMatch(/Inflation Reduction|Build Back Better/);
+  });
+});
