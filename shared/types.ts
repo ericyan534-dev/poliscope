@@ -147,7 +147,8 @@ export interface OrgProfile {
   /** Sums as filed per year; a firm's income and the client's own expenses can overlap. */
   byYear: { year: number; filings: number; total: number }[];
   issues: { issue: string; count: number }[];
-  bills: { id: string; filings: number; years: number[]; title?: string; citation?: string }[];
+  /** `matched` is false when the report gives a number only and no words of the bill's title. */
+  bills: { id: string; filings: number; years: number[]; title?: string; citation?: string; matched?: boolean; context?: string }[];
   registrants: { name: string; filings: number }[];
   recent: { year: number; period: string; registrant: string; amount: number | null; url: string }[];
 }

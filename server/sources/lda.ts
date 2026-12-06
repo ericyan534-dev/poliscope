@@ -355,7 +355,7 @@ export interface OrgProfileRaw {
 export function summariseOrg(raw: OrgProfileRaw): OrgProfile {
   const byYear = new Map<number, { year: number; filings: number; total: number }>();
   const issues = new Map<string, number>();
-  const bills = new Map<string, { id: string; filings: number; years: Set<number> }>();
+  const bills = new Map<string, { id: string; filings: number; years: Set<number>; context: string }>();
   const registrants = new Map<string, number>();
   for (const f of raw.filings) {
     const y = byYear.get(f.filing_year) ?? { year: f.filing_year, filings: 0, total: 0 };
@@ -368,7 +368,8 @@ export function summariseOrg(raw: OrgProfileRaw): OrgProfile {
       const issue = a.general_issue_code_display ?? a.general_issue_code ?? null;
       if (issue) issues.set(issue, (issues.get(issue) ?? 0) + 1);
       for (const id of billsMentioned(a.description ?? '', f.filing_year)) {
-        const b = bills.get(id) ?? { id, filings: 0, years: new Set<number>() };
+        const b = bills.get(id) ?? { id, filings: 0, years: new Set<number>(), context: '' };
+        if (b.context.length < 2000) b.context += ` ${a.description ?? ''}`;
         b.filings += 1;
         b.years.add(f.filing_year);
         bills.set(id, b);
@@ -383,7 +384,7 @@ export function summariseOrg(raw: OrgProfileRaw): OrgProfile {
     byYear: Array.from(byYear.values()).sort((a, b) => b.year - a.year),
     issues: Array.from(issues, ([issue, count]) => ({ issue, count })).sort((a, b) => b.count - a.count).slice(0, 12),
     bills: Array.from(bills.values())
-      .map((b) => ({ id: b.id, filings: b.filings, years: Array.from(b.years).sort() }))
+      .map((b) => ({ id: b.id, filings: b.filings, years: Array.from(b.years).sort(), context: b.context.slice(0, 2000) }))
       .sort((a, b) => b.filings - a.filings)
       .slice(0, 40),
     registrants: Array.from(registrants, ([name, filings]) => ({ name, filings })).sort((a, b) => b.filings - a.filings).slice(0, 12),

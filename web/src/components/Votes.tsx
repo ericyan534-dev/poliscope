@@ -61,7 +61,7 @@ function RollCallCard({ v }: { v: RollCall }) {
         </h3>
         <p className="vote-q">{v.question.replace(/\bAdt\b/g, 'amendment')}</p>
         <p className={`vote-result ${passed ? 'is-passed' : 'is-failed'}`}>
-          <strong>{v.result}</strong>, {v.overall.yea} to {v.overall.nay}
+          <strong>{v.result.replace(/\s*\(.*\)\s*$/, '')}</strong>, {v.overall.yea} to {v.overall.nay}
           {v.tieBreaker ? `. The ${v.tieBreaker.replace(/^Vice President of the United States/, 'Vice President')}.` : '.'}
         </p>
       </header>

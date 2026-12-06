@@ -159,6 +159,7 @@ function OrgBody({ p }: { p: OrgProfile }) {
                     {b.title && <span className="title-line">{b.title}</span>}
                     <span className="sub">
                       Named in {b.filings} {b.filings === 1 ? 'activity' : 'activities'}, {b.years.join(', ')}
+                      {b.matched === false ? '. The reports give the number without its title, so check the match' : ''}
                     </span>
                   </li>
                 ))}

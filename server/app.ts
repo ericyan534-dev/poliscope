@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
-import type { AskEvent, StatusReport } from '../shared/types.ts';
+import type { AskEvent, OrgProfile, StatusReport } from '../shared/types.ts';
 import type { Corpus } from './corpus/db.ts';
 import type { Embedder } from './corpus/embed.ts';
 import { congressIn } from './corpus/resolve.ts';
@@ -333,10 +333,7 @@ export function createApp(cfg: AppConfig) {
       const years = Array.from({ length: Math.min(6, to - from + 1) }, (_, i) => to - i);
       const profile = summariseOrg(await orgProfile(name, years, cfg.keys.lda));
       // Name each bill the filings mention when the index holds it.
-      const bills = profile.bills.map((b) => {
-        const hit = cfg.corpus.byId(b.id);
-        return hit ? { ...b, title: hit.title, citation: hit.citation } : b;
-      });
+      const bills = mergeBills(profile.bills.map((b) => resolveMention(cfg.corpus, b)));
       res.json({ ...profile, bills });
     } catch (err) {
       next(err);
@@ -404,4 +401,45 @@ export function createApp(cfg: AppConfig) {
   });
 
   return app;
+}
+
+const TITLE_STOP = new Set(['act', 'acts', 'bill', 'the', 'and', 'for', 'from', 'with', 'other', 'purposes', 'united', 'states', 'year', 'fiscal', 'national', 'american', 'americans', 'this', 'that', 'such']);
+
+function titleWords(title: string): string[] {
+  return Array.from(new Set(title.toLowerCase().match(/[a-z]{4,}/g) ?? [])).filter((w) => !TITLE_STOP.has(w));
+}
+
+/**
+ * A report filed in a Congress's first months often names a bill by its number in the Congress before. Checks the
+ * report's words against the titles of both bills with that number and keeps the one it describes.
+ */
+export function resolveMention(corpus: Corpus, b: OrgProfile['bills'][number]): OrgProfile['bills'][number] {
+  const [congress, type, number] = b.id.split('-');
+  const text = (b.context ?? '').toLowerCase();
+  const candidates = [b.id, `${Number(congress) - 1}-${type}-${number}`]
+    .map((id) => corpus.byId(id))
+    .filter((x): x is NonNullable<typeof x> => Boolean(x))
+    .map((hit) => {
+      const words = titleWords(`${hit.title} ${hit.shortTitles.join(' ')}`);
+      return { hit, score: words.filter((w) => text.includes(w)).length };
+    })
+    .sort((x, y) => y.score - x.score);
+  const { context: _c, ...rest } = b;
+  const best = candidates[0];
+  if (!best) return { ...rest, matched: false };
+  if (best.score === 0) {
+    const own = corpus.byId(b.id);
+    return own ? { ...rest, title: own.title, citation: own.citation, matched: false } : { ...rest, matched: false };
+  }
+  return { ...rest, id: best.hit.id, title: best.hit.title, citation: best.hit.citation, matched: true };
+}
+
+function mergeBills(list: OrgProfile['bills']): OrgProfile['bills'] {
+  const out = new Map<string, OrgProfile['bills'][number]>();
+  for (const b of list) {
+    const prev = out.get(b.id);
+    if (!prev) out.set(b.id, b);
+    else out.set(b.id, { ...prev, filings: prev.filings + b.filings, years: Array.from(new Set([...prev.years, ...b.years])).sort() });
+  }
+  return Array.from(out.values()).sort((a, b) => b.filings - a.filings);
 }

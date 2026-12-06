@@ -80,6 +80,19 @@ describe('lobbying firms and organisations', () => {
     expect(p.years).toEqual([2024, 2023]);
     expect(p.filingCount).toBe(27);
     expect(p.bills.find((b) => b.id === '118-hr-7521')?.title).toMatch(/Foreign Adversary/i);
+    expect(p.bills.every((b) => !('context' in b))).toBe(true);
+  });
+});
+
+describe('bill numbers in lobbying reports', () => {
+  it('moves a number to the Congress before when only that bill’s title matches the report', async () => {
+    const { resolveMention } = await import('../server/app.ts');
+    const r = resolveMention(corpus, { id: '119-hr-7521', filings: 2, years: [2025], context: 'H.R. 7521 - Protecting Americans from Foreign Adversary Controlled Applications Act' });
+    expect(r).toMatchObject({ id: '118-hr-7521', matched: true });
+    const own = resolveMention(corpus, { id: '118-hr-7521', filings: 1, years: [2024], context: 'H.R. 7521, foreign adversary controlled applications' });
+    expect(own).toMatchObject({ id: '118-hr-7521', matched: true });
+    const bare = resolveMention(corpus, { id: '118-hr-7521', filings: 1, years: [2024], context: 'HR 7521' });
+    expect(bare.matched).toBe(false);
   });
 });
 

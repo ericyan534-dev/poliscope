@@ -84,11 +84,13 @@ export function BillPage() {
       <Route bill={b} />
       <nav className="tabs" aria-label="Bill record">
         <NavLink to={`/bill/${b.id}`} end>
-          The record
+          <span className="wide-only">The record</span>
+          <span className="narrow-only">Record</span>
         </NavLink>
         <NavLink to={`/bill/${b.id}/votes`}>Votes</NavLink>
         <NavLink to={`/bill/${b.id}/changes`}>
-          What changed
+          <span className="wide-only">What changed</span>
+          <span className="narrow-only">Changes</span>
           <span className="sr-only"> between versions</span>
         </NavLink>
         <NavLink to={`/bill/${b.id}/money`}>

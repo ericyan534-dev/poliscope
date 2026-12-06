@@ -2334,4 +2334,10 @@ table.ledger {
   .ways ul {
     grid-template-columns: minmax(0, 1fr);
   }
+  .tabs {
+    gap: 2px;
+  }
+  .tabs a {
+    padding: 0 12px;
+  }
 }
