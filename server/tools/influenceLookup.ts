@@ -32,7 +32,8 @@ async function buildInfluenceReport(corpus: Corpus, bill: BillDetail, keys: Infl
   ];
 
   const [lobbying, finance] = await Promise.all([
-    lobbyingFor(bill, keys.ldaApiKey)
+    // Nine seconds for lda.gov keeps the whole answer inside the 12-second budget; the cache fills in the rest.
+    lobbyingFor(bill, keys.ldaApiKey, new Date(), 9_000)
       .then((r) => ({ ok: true as const, ...r }))
       .catch(() => ({ ok: false as const })),
     // The sponsor is looked up live; the index's FEC bulk summaries answer for everyone else.
