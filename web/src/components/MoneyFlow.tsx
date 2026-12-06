@@ -108,7 +108,8 @@ function Sankey({
     );
   }
   return (
-    <div className="flow-wrap" ref={ref}>
+    // The diagram's height is known before its width is measured, so the space is held from the first frame.
+    <div className="flow-wrap" ref={ref} style={{ minHeight: height }}>
       {content}
     </div>
   );
