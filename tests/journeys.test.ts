@@ -78,7 +78,8 @@ describe('journey b: who lobbied on H.R. 7521 and who funds its sponsors', () =>
     const lobbying = passages.filter((p) => p.kind === 'lobbying');
     const finance = passages.filter((p) => p.kind === 'finance');
     expect(lobbying.length).toBeGreaterThan(0);
-    expect(lobbying.every((p) => /^https:\/\/lda\.gov\/filings\/public\/filing\/[0-9a-f-]+\/print\/$/.test(p.url))).toBe(true);
+    // Each client cites its filing; the count of reports cites the query PoliScope ran.
+    expect(lobbying.every((p) => /^https:\/\/lda\.gov\/(filings\/public\/filing\/[0-9a-f-]+\/print\/|api\/v1\/filings\/\?filing_specific_lobbying_issues=)/.test(p.url))).toBe(true);
     expect(finance.length).toBeGreaterThan(0);
     expect(finance.every((p) => /^https:\/\/www\.fec\.gov\/data\/candidate\/[A-Z0-9]+\/\?cycle=\d{4}$/.test(p.url))).toBe(true);
     const answer = pick(events, 'answer')!;

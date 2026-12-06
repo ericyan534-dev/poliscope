@@ -80,7 +80,7 @@ export function recordBillAnswer(e: BillEvidence, idx: PassageIndex, focus: Focu
       out.push(`The Senate lobbying database holds no report from ${l.years.join(' or ')} whose issue descriptions name ${b.citation} ${c(idx.ids.lobbying[0])}.`);
     } else {
       out.push(
-        `${l.filingCount} lobbying reports filed in ${l.years.join(' and ')} name ${b.citation}, on behalf of ${l.clients.length} clients ${c(...idx.ids.lobbying.slice(0, 2))}.`,
+        `${l.filingCount} lobbying reports filed in ${l.years.join(' and ')} name ${b.citation}, on behalf of ${l.clients.length} clients ${c(idx.ids.lobbyingTotal ?? idx.ids.lobbying[0])}.`,
       );
       const top = byReports(l.clients).slice(0, 3);
       out.push(
