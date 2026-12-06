@@ -197,7 +197,7 @@ async function assets(request: Request, env: Env, url: URL): Promise<Response> {
     if (looksLikeFile(url.pathname)) {
       return new Response("Not found\n", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
     }
-    res = await env.ASSETS.fetch(new Request(new URL("/index.html", url), request));
+    res = await env.ASSETS.fetch(new Request(new URL("/", url), request));
   }
   const type = res.headers.get("content-type") ?? "";
   if (!type.startsWith("text/html")) return res;

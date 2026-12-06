@@ -4,7 +4,7 @@ import worker, { looksLikeFile, type Env } from "../src/index";
 
 // A stand-in for the static assets binding with not_found_handling "none": it knows three files.
 const files: Record<string, [string, string]> = {
-  "/index.html": ["<!doctype html><title>app</title>", "text/html"],
+  "/": ["<!doctype html><title>app</title>", "text/html"],
   "/robots.txt": ["User-agent: *\nAllow: /\n", "text/plain"],
   "/assets/app-1.js": ["console.log(1)", "text/javascript"],
 };
