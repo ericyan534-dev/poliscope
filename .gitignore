@@ -7,7 +7,7 @@ coverage
 .env.*
 !.env.example
 # Built at ingest time from GovInfo bulk data
-data/corpus.sqlite*
+data/*.sqlite*
 data/bulk/
 data/cache/
 data/models/
