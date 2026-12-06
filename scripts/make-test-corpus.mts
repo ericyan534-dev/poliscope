@@ -2,7 +2,7 @@
 import { rmSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { buildFts, createIndex } from '../server/corpus/ingest.ts';
-import { EXTRAS_SCHEMA } from '../server/corpus/extras.ts';
+import { EXTRAS_SCHEMA, VOTES_SCHEMA } from '../server/corpus/extras.ts';
 
 const src = process.argv[2] ?? 'data/corpus.sqlite';
 // Members whose campaign money the tests read.
@@ -31,6 +31,12 @@ if (hasExtras) {
   const ids = MEMBERS.map((m) => `'${m}'`).join(',');
   db.exec(`INSERT INTO member_pacs SELECT * FROM src.member_pacs WHERE cand_id IN (SELECT value FROM src.people, json_each(src.people.fec_ids) WHERE bioguide IN (${ids}))`);
   db.exec(`INSERT INTO fec_committees SELECT * FROM src.fec_committees WHERE cmte_id IN (SELECT cmte_id FROM member_pacs)`);
+}
+db.exec(VOTES_SCHEMA);
+if (db.prepare("SELECT 1 FROM src.sqlite_master WHERE name = 'member_votes'").get()) {
+  const ids = MEMBERS.map((m) => `'${m}'`).join(',');
+  db.exec(`INSERT INTO member_votes SELECT * FROM src.member_votes WHERE bioguide IN (${ids})`);
+  db.exec(`INSERT INTO roll_calls SELECT * FROM src.roll_calls WHERE key IN (SELECT roll_key FROM member_votes)`);
 }
 buildFts(db);
 db.exec('DETACH src');

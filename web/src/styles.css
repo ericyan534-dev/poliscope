@@ -2212,6 +2212,23 @@ table.ledger {
   color: var(--ink-2);
   font-weight: 400;
 }
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.cast-cell {
+  font-weight: 800;
+}
+.cast-cell[data-cast='Nay'] {
+  color: var(--pres-ink);
+}
+.cast-cell[data-cast='Not voting'],
+.cast-cell[data-cast='Present'] {
+  color: var(--ink-2);
+}
 .area-pick {
   display: grid;
   gap: 4px;

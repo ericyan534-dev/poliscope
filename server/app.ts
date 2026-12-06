@@ -402,6 +402,34 @@ export function createApp(cfg: AppConfig) {
     });
   });
 
+  app.get('/api/members/:bioguide/votes', (req, res) => {
+    const id = String(req.params.bioguide);
+    if (!/^[A-Z]\d{6}$/.test(id) || !cfg.corpus.person(id)) {
+      fail(res, 404, 'not_found', 'PoliScope has no member with that id for the Congresses it covers.');
+      return;
+    }
+    const CASTS = { all: 0, yea: 1, nay: 2, present: 3, missed: 4 } as const;
+    const which = (String(req.query.cast) in CASTS ? String(req.query.cast) : 'all') as keyof typeof CASTS;
+    const page = Math.max(0, Math.min(400, Number(req.query.page) || 0));
+    const r = cfg.corpus.memberVotes(id, { cast: CASTS[which], offset: page * 25, limit: 25 });
+    if (!r) {
+      res.json({ available: false });
+      return;
+    }
+    const CAST_NAME = ['', 'Yea', 'Nay', 'Present', 'Not voting'] as const;
+    res.json({
+      available: true,
+      counts: r.counts,
+      page,
+      pageSize: 25,
+      votes: r.rows.map((v) => ({
+        ...v,
+        vote: CAST_NAME[v.cast],
+        url: rollCallUrl(v),
+      })),
+    });
+  });
+
   app.get('/api/members/:bioguide/sponsored', (req, res) => {
     const id = String(req.params.bioguide);
     if (!/^[A-Z]\d{6}$/.test(id) || !cfg.corpus.person(id)) {
@@ -505,4 +533,11 @@ function mergeBills(list: OrgProfile['bills']): OrgProfile['bills'] {
     else out.set(b.id, { ...prev, filings: prev.filings + b.filings, years: Array.from(new Set([...prev.years, ...b.years])).sort() });
   }
   return Array.from(out.values()).sort((a, b) => b.filings - a.filings);
+}
+
+/** The chamber's own page for a roll call. */
+export function rollCallUrl(v: { chamber: 'House' | 'Senate'; congress: number; session: number | null; roll: number; date: string }): string {
+  if (v.chamber === 'House') return `https://clerk.house.gov/Votes/${v.date.slice(0, 4)}${v.roll}`;
+  const s = v.session ?? 1;
+  return `https://www.senate.gov/legislative/LIS/roll_call_votes/vote${v.congress}${s}/vote_${v.congress}_${s}_${String(v.roll).padStart(5, '0')}.htm`;
 }

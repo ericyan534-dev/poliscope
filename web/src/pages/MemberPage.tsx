@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import type { BillSummary, MemberProfile } from '../../../shared/types.ts';
 import { STATES } from '../../../shared/states.ts';
-import { api } from '../api.ts';
+import { api, type VoteFilter } from '../api.ts';
 import { Failure, Loading, useLoad } from '../components/Load.tsx';
-import { money, ordinal } from '../lib/format.ts';
+import { longDate, money, ordinal } from '../lib/format.ts';
 
 const PARTY: Record<string, string> = { Democrat: 'Democrat', Republican: 'Republican', Independent: 'Independent' };
 
@@ -76,6 +76,7 @@ export function MemberPage() {
           <Terms p={p} />
         </div>
       </div>
+      <VotesCast p={p} />
       <Money p={p} onCycle={(c) => setParams({ cycle: String(c) }, { replace: true })} />
     </div>
   );
@@ -186,6 +187,133 @@ function MorePage({ id, kind, area, page }: { id: string; kind: Kind; area: stri
         <BillCard key={b.id} b={b} />
       ))}
     </>
+  );
+}
+
+const FILTERS: { id: VoteFilter; label: string }[] = [
+  { id: 'all', label: 'Every vote' },
+  { id: 'yea', label: 'Yea' },
+  { id: 'nay', label: 'Nay' },
+  { id: 'missed', label: 'Not voting' },
+];
+
+/** How the member voted on passing bills and resolutions, from the chambers' roll calls. */
+function VotesCast({ p }: { p: MemberProfile }) {
+  const [filter, setFilter] = useState<VoteFilter>('all');
+  const [page, setPage] = useState(0);
+  const r = useLoad((sig) => api.memberVotes(p.bioguide, filter, page, sig), [p.bioguide, filter, String(page)]);
+  const last = p.name.split(' ').at(-1);
+  return (
+    <section className="panel" aria-labelledby="votes-title">
+      <h2 id="votes-title">How {last} voted on passing bills</h2>
+      {r.state === 'loading' ? (
+        <Loading what="Reading the roll calls…" />
+      ) : r.state === 'error' ? (
+        <Failure message={r.message} />
+      ) : !r.data.available ? (
+        <p className="law-text">The roll-call index is still being built.</p>
+      ) : r.data.counts.all === 0 ? (
+        <p className="law-text">This member cast no recorded vote on a measure’s passage from the 113th Congress on.</p>
+      ) : (
+        <>
+          <p className="change-sentence">
+            {r.data.counts.all.toLocaleString('en-US')} recorded votes on passing a bill or resolution since 2013:{' '}
+            {r.data.counts.yea.toLocaleString('en-US')} yea, {r.data.counts.nay.toLocaleString('en-US')} nay
+            {r.data.counts.present ? `, ${r.data.counts.present} present` : ''}, and {r.data.counts.missed.toLocaleString('en-US')}{' '}
+            not voting ({((r.data.counts.missed / r.data.counts.all) * 100).toFixed(1)} percent).
+          </p>
+          <p className="ledger-note">
+            Votes on amendments, procedure, cloture and nominations are left out, and so are Senate votes the record files as
+            a general motion. The votes come from{' '}
+            <a href="https://voteview.com/data" target="_blank" rel="noreferrer">
+              Voteview
+            </a>
+            ’s compilation of the House Clerk’s and the Senate’s roll calls, and each row links to the chamber’s own record.
+          </p>
+          <div className="filters" role="group" aria-label="Show votes">
+            {FILTERS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                className="chip"
+                aria-pressed={filter === f.id}
+                onClick={() => {
+                  setFilter(f.id);
+                  setPage(0);
+                }}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <div className="table-wrap">
+            <table className="ledger">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Measure</th>
+                  <th>Question</th>
+                  <th>Vote</th>
+                  <th>Result</th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.data.votes.map((v) => (
+                  <tr key={`${v.chamber}-${v.date}-${v.roll}`}>
+                    <td className="nowrap">{longDate(v.date)}</td>
+                    <td>
+                      <Link to={`/bill/${v.billId}/votes`}>{v.citation ?? v.billId}</Link>
+                      {v.title && <span className="sub">{v.title.length > 110 ? `${v.title.slice(0, 108)}…` : v.title}</span>}
+                    </td>
+                    <td>
+                      {v.question.replace(/\bAdt\b/g, 'amendment')}
+                      <span className="sub">
+                        <a href={v.url} target="_blank" rel="noreferrer">
+                          {v.chamber} roll call {v.roll}
+                        </a>
+                      </span>
+                    </td>
+                    <td className="cast-cell" data-cast={v.vote}>
+                      {v.vote}
+                    </td>
+                    <td>
+                      {v.result}
+                      <span className="sub">
+                        {v.yea} to {v.nay}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pager
+            page={page}
+            total={filter === 'all' ? r.data.counts.all : r.data.counts[filter]}
+            size={r.data.pageSize}
+            onPage={setPage}
+          />
+        </>
+      )}
+    </section>
+  );
+}
+
+function Pager({ page, total, size, onPage }: { page: number; total: number; size: number; onPage: (p: number) => void }) {
+  const pages = Math.ceil(total / size);
+  if (pages <= 1) return null;
+  return (
+    <nav className="pager" aria-label="Pages of votes">
+      <button type="button" className="chip" disabled={page === 0} onClick={() => onPage(page - 1)}>
+        Newer
+      </button>
+      <span className="section-sub">
+        Votes {page * size + 1} to {Math.min(total, (page + 1) * size)} of {total.toLocaleString('en-US')}
+      </span>
+      <button type="button" className="chip" disabled={page >= pages - 1} onClick={() => onPage(page + 1)}>
+        Older
+      </button>
+    </nav>
   );
 }
 

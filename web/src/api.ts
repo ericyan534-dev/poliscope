@@ -28,6 +28,34 @@ export interface MemberHit {
   current: boolean;
 }
 
+export type VoteFilter = 'all' | 'yea' | 'nay' | 'present' | 'missed';
+
+export interface MemberVote {
+  chamber: 'House' | 'Senate';
+  congress: number;
+  roll: number;
+  date: string;
+  billId: string;
+  citation: string | null;
+  title: string | null;
+  question: string;
+  result: string | null;
+  yea: number;
+  nay: number;
+  vote: string;
+  url: string;
+}
+
+export type MemberVotes =
+  | { available: false }
+  | {
+      available: true;
+      counts: { all: number; yea: number; nay: number; present: number; missed: number };
+      page: number;
+      pageSize: number;
+      votes: MemberVote[];
+    };
+
 export class ApiError extends Error {
   constructor(
     readonly code: string,
@@ -75,6 +103,8 @@ export const api = {
     getJson<{
       bills: ({ id: string; found: false } | { id: string; found: true; citation: string; title: string; status: string; latestAction: { date: string; text: string } | null })[];
     }>(`/api/bills/status?ids=${ids.map(encodeURIComponent).join(',')}`, signal),
+  memberVotes: (id: string, cast: VoteFilter, page: number, signal?: AbortSignal) =>
+    getJson<MemberVotes>(`/api/members/${id}/votes?cast=${cast}&page=${page}`, signal),
   sponsored: (id: string, kind: 'all' | 'bills' | 'resolutions', area: string | null, page: number, signal?: AbortSignal) =>
     getJson<{ total: number; page: number; pageSize: number; areas: { area: string; count: number }[]; bills: BillSummary[] }>(
       `/api/members/${id}/sponsored?kind=${kind}&page=${page}${area !== null ? `&area=${encodeURIComponent(area)}` : ''}`,

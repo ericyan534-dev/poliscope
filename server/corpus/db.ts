@@ -110,6 +110,22 @@ function toBill(r: BillRow): IndexedBill {
   };
 }
 
+export interface MemberVoteRow {
+  chamber: 'House' | 'Senate';
+  congress: number;
+  session: number | null;
+  roll: number;
+  date: string;
+  billId: string;
+  question: string;
+  result: string | null;
+  yea: number;
+  nay: number;
+  cast: 1 | 2 | 3 | 4;
+  citation: string | null;
+  title: string | null;
+}
+
 export interface PersonRow {
   bioguide: string;
   name: string;
@@ -362,6 +378,30 @@ export class Corpus {
       )
       .all(bioguide, limit) as BillRow[];
     return { count: counts.n, laws: counts.laws ?? 0, passed: counts.passed ?? 0, bills: rows.map(toBill) };
+  }
+
+  /** A member's votes on passing bills and resolutions, with counts by how they voted. */
+  memberVotes(
+    bioguide: string,
+    opts: { cast: 0 | 1 | 2 | 3 | 4; offset: number; limit: number },
+  ): { counts: { all: number; yea: number; nay: number; present: number; missed: number }; rows: MemberVoteRow[] } | null {
+    if (!this.hasTable('member_votes')) return null;
+    const c = this.db
+      .prepare(
+        `SELECT count(*) AS n, sum("cast" = 1) AS yea, sum("cast" = 2) AS nay, sum("cast" = 3) AS present, sum("cast" = 4) AS missed
+         FROM member_votes WHERE bioguide = ?`,
+      )
+      .get(bioguide) as { n: number; yea: number | null; nay: number | null; present: number | null; missed: number | null };
+    const rows = this.db
+      .prepare(
+        `SELECT r.chamber, r.congress, r.session, r.roll, r.date, r.bill_id AS billId, r.question, r.result, r.yea, r.nay, v."cast" AS "cast",
+                b.citation, b.title
+         FROM member_votes v JOIN roll_calls r ON r.key = v.roll_key LEFT JOIN bills b ON b.id = r.bill_id
+         WHERE v.bioguide = ? ${opts.cast ? 'AND v."cast" = ?' : ''}
+         ORDER BY r.date DESC, r.roll DESC LIMIT ? OFFSET ?`,
+      )
+      .all(...(opts.cast ? [bioguide, opts.cast] : [bioguide]), opts.limit, opts.offset) as MemberVoteRow[];
+    return { counts: { all: c.n, yea: c.yea ?? 0, nay: c.nay ?? 0, present: c.present ?? 0, missed: c.missed ?? 0 }, rows };
   }
 
   /** One page of a member's sponsored bills, filtered by kind and policy area, with counts by area. */
