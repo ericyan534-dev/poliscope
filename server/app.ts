@@ -271,9 +271,26 @@ export function createApp(cfg: AppConfig) {
     '/api/bills/:id',
     withBill(async (_req, res, bill) => {
       const paras = bill.summary ? bill.summary.split('\n') : [];
-      const { amendments, ...rest } = bill;
+      const { amendments, subjects: _subjects, relatedBills, ...rest } = bill;
+      const related = rankRelated(relatedBills);
       storeFor(res, bill.congress < 119 ? 30 * DAY_S : 6 * 3600);
-      res.json({ ...rest, amendments: [], amendmentCount: amendments.length, summary: paras.slice(0, 6).join('\n'), summaryParagraphs: paras.length });
+      res.json({
+        ...rest,
+        subjects: [],
+        amendments: [],
+        amendmentCount: amendments.length,
+        summary: paras.slice(0, 6).join('\n'),
+        summaryParagraphs: paras.length,
+        relatedBills: related.slice(0, 12),
+        relatedCount: related.length,
+      });
+    }),
+  );
+  app.get(
+    '/api/bills/:id/related',
+    withBill(async (_req, res, bill) => {
+      storeFor(res, bill.congress < 119 ? 30 * DAY_S : 6 * 3600);
+      res.json({ billId: bill.id, relatedBills: rankRelated(bill.relatedBills) });
     }),
   );
   app.get(
@@ -673,4 +690,14 @@ export function crsCoverage(corpus: Corpus): { completeAfter: string | null; com
 function crsWords(corpus: Corpus, id: string): string[] {
   const b = corpus.byId(id);
   return b ? titleWords(`${b.title} ${b.shortTitles.join(' ')}`).slice(0, 12) : [];
+}
+
+const RELATION_ORDER = ['Identical bill', 'Procedurally-related', 'Related bill'];
+
+/** Related bills, those that became law first, then identical companions, then the rest by latest action. */
+export function rankRelated(list: BillDetail['relatedBills']): BillDetail['relatedBills'] {
+  const rank = (r: BillDetail['relatedBills'][number]) =>
+    (/Became Public Law/i.test(r.latestAction.text) ? -10 : 0) +
+    Math.min(3, ...r.relationships.map((x) => (RELATION_ORDER.includes(x) ? RELATION_ORDER.indexOf(x) : 3)));
+  return [...list].sort((x, y) => rank(x) - rank(y) || y.latestAction.date.localeCompare(x.latestAction.date));
 }

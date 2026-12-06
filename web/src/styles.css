@@ -2744,3 +2744,12 @@ details.state-list[open] summary {
 .loading-block {
   min-height: var(--reserve, 320px);
 }
+
+.head-slot {
+  min-height: 230px;
+}
+@media (max-width: 720px) {
+  .head-slot {
+    min-height: 330px;
+  }
+}

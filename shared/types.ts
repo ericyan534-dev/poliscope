@@ -192,6 +192,7 @@ export interface BillDetail extends BillSummary {
   /** Set on the page's copy of the record: how many summary paragraphs and amendments the full record holds. */
   summaryParagraphs?: number;
   amendmentCount?: number;
+  relatedCount?: number;
   relatedBills: { id: string; congress: number; citation: string; title: string; relationships: string[]; latestAction: { date: string; text: string } }[];
   shortTitles: string[];
   subjects: string[];

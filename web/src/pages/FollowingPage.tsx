@@ -34,9 +34,8 @@ export function FollowingPage() {
       <header className="find-head">
         <h1>Bills you follow</h1>
         <p className="lede">
-          Press <strong>Follow this bill</strong> on any bill to keep it here. The list lives in this browser only. Each
-          time you open this page, PoliScope checks every bill’s status and marks the ones that have moved since you
-          followed them.
+          Press <strong>Follow this bill</strong> on any bill to keep it here, in this browser only. Each bill shows its
+          latest action, and a bill that has moved since you followed it is marked.
         </p>
       </header>
       {list.length > 0 && (

@@ -151,7 +151,7 @@ function OrgBody({ p, onRetry }: { p: OrgProfile; onRetry: () => void }) {
     <>
       {!p.complete && (
         <p className="ledger-note">
-          lda.gov did not send every report in time, so this page shows the ones that arrived; the rest keep loading.{' '}
+          lda.gov sent only part of these reports in time; the rest are still on their way.{' '}
           <button type="button" className="chip retry" onClick={onRetry}>
             Load the rest
           </button>
@@ -367,7 +367,7 @@ export function FirmPage() {
               {allPayees ? 'Show the first ten' : `Show all ${r.data.payees.length} payees`}
             </button>
           )}
-          {r.data.payees.length === 25 && allPayees && <p className="ledger-note">The 25 largest payees are shown.</p>}
+          {r.data.payees.length === 25 && allPayees && <p className="ledger-note">These are the firm’s 25 largest payees.</p>}
           <div className="link-row">
             <a href={`data:text/csv;charset=utf-8,${encodeURIComponent(firmCsv(r.data))}`} download={`ld203-${id}-${year}.csv`}>
               Download these payees (CSV)
