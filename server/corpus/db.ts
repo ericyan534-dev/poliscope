@@ -170,6 +170,43 @@ export class Corpus {
     });
   }
 
+  /** Loads the vectors in slices, yielding between them, so requests keep being answered while they load. */
+  async loadVectorsGradually(slice = 4000): Promise<void> {
+    const n = (this.db.prepare('SELECT count(*) AS n FROM vectors').get() as { n: number }).n;
+    if (n === 0) return;
+    const stmt = this.db.prepare(
+      'SELECT v.rowid AS rowid, v.v AS v, b.congress AS congress FROM vectors v JOIN bills b ON b.rowid = v.rowid WHERE v.rowid > ? ORDER BY v.rowid LIMIT ?',
+    );
+    let vectors: Int8Array | null = null;
+    const rowids = new Int32Array(n);
+    const congress = new Int16Array(n);
+    let dims = 0;
+    let i = 0;
+    let after = -1;
+    for (;;) {
+      const rows = stmt.all(after, slice) as { rowid: number; v: Buffer; congress: number }[];
+      if (rows.length === 0) break;
+      if (!vectors) {
+        dims = rows[0]!.v.length;
+        vectors = new Int8Array(n * dims);
+      }
+      for (const r of rows) {
+        if (i >= n) break;
+        vectors.set(new Int8Array(r.v.buffer, r.v.byteOffset, r.v.length), i * dims);
+        rowids[i] = r.rowid;
+        congress[i] = r.congress;
+        i += 1;
+      }
+      after = rows.at(-1)!.rowid;
+      await new Promise((r) => setImmediate(r));
+    }
+    if (!vectors) return;
+    this.vectors = vectors.subarray(0, i * dims);
+    this.vectorRowids = rowids.subarray(0, i);
+    this.vectorCongress = congress.subarray(0, i);
+    this.dims = dims;
+  }
+
   meta(key: string): string | null {
     const row = this.db.prepare('SELECT value FROM meta WHERE key = ?').get(key) as { value: string } | undefined;
     return row?.value ?? null;

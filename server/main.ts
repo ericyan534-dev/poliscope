@@ -62,8 +62,7 @@ const server = app.listen(port, '0.0.0.0', () => {
   process.stdout.write(
     `${JSON.stringify({ t: new Date().toISOString(), msg: 'listening', port, bills: corpus.count(), model: model ? modelId : null, bootMs: Date.now() - bootAt })}\n`,
   );
-  setImmediate(() => {
-    corpus.loadVectors();
+  void corpus.loadVectorsGradually().then(() => {
     void loadingModel.then((e) =>
       process.stdout.write(`${JSON.stringify({ t: new Date().toISOString(), msg: 'search ready', embeddings: Boolean(e), bootMs: Date.now() - bootAt })}\n`),
     );
