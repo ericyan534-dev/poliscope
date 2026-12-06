@@ -442,7 +442,8 @@ function wordingAfter(description: string, type: BillType, number: number): stri
   const re = new RegExp(`${SPELLINGS[type]}\\s?${number}(?!\\d)\\s*[,:\\-–—(]*\\s*([^;\\n()]{4,90})`, 'i');
   const m = re.exec(description);
   if (!m) return null;
-  const phrase = m[1]!.split(/\.\s|,\s(?:and\s)?(?=H\.|S\.)/)[0]!.trim();
+  // Cut at a sentence end ("credits. The"), never at an abbreviation such as "S. Con. Res."
+  const phrase = m[1]!.split(/\.\s(?=[A-Z][a-z]{2,})(?!(?:Con|Res|Rept|Doc)\b)|,\s(?:and\s)?(?=H\.|S\.)/)[0]!.trim();
   return /[a-z]{3}/i.test(phrase) ? phrase.replace(/\s+/g, ' ') : null;
 }
 

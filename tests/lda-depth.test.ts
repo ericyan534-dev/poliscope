@@ -66,6 +66,7 @@ describe('titles a bill number carried', () => {
         filing('c', 'HR 5376, the Inflation Reduction Act; energy credits'),
         filing('d', 'H.R. 5376, Lower Costs for Seniors drug pricing provisions'),
         filing('e', 'H.R. 5376'),
+        filing('f', 'H.R. 5376, to provide for reconciliation pursuant to title II of S. Con. Res. 14. Tax credits.'),
       ],
       ira,
     );
@@ -73,8 +74,8 @@ describe('titles a bill number carried', () => {
       { title: 'Build Back Better Act', filings: 2 },
       { title: 'Inflation Reduction Act of 2022', filings: 1 },
     ]);
-    expect(r.other.filings).toBe(2);
-    expect(r.other.samples[0]?.text).toMatch(/^Lower Costs for Seniors/);
+    expect(r.other.filings).toBe(3);
+    expect(r.other.samples.map((x) => x.text)).toContain('to provide for reconciliation pursuant to title II of S. Con. Res. 14');
     expect(r.byFiling.get('c')).toEqual(['Inflation Reduction Act of 2022']);
   });
 });
