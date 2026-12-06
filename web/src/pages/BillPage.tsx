@@ -444,12 +444,32 @@ function Paperwork({ bill: b }: { bill: BillDetail }) {
 /** Hearings and markups that took up the bill, from Congress.gov's committee schedule. */
 function Meetings({ bill }: { bill: BillDetail }) {
   const r = useLoad((s) => api.meetings(bill.id, s), [bill.id]);
-  if (r.state !== 'ok' || !r.data.available || r.data.meetings.length === 0) return null;
+  if (r.state !== 'ok' || !r.data.available) return null;
+  const cov = r.data.coverage;
+  const firstYear = 1789 + (bill.congress - 1) * 2;
+  if (r.data.meetings.length === 0) {
+    // While older Congresses load, an empty list for one of them means "not yet", so say so.
+    if (cov && !cov.complete && (cov.fromYear === null || firstYear < cov.fromYear) && bill.congress >= 113) {
+      return (
+        <section className="panel" aria-labelledby="meetings-title">
+          <h2 id="meetings-title">Hearings and markups</h2>
+          <p className="law-text">
+            Hearings and markups for the {ordinal(bill.congress)} Congress are still being added
+            {cov.fromYear ? `; those from ${cov.fromYear} to today are in` : ''}.
+          </p>
+        </section>
+      );
+    }
+    return null;
+  }
   return (
     <section className="panel" aria-labelledby="meetings-title">
       <h2 id="meetings-title">Hearings and markups ({r.data.meetings.length})</h2>
       <p className="ledger-note">
         Committee meetings that Congress.gov ties to {bill.citation}, or whose title names it, oldest first.
+        {r.data.coverage && !r.data.coverage.complete && r.data.coverage.fromYear
+          ? ` Hearings and markups from ${r.data.coverage.fromYear} to today are in; earlier years are still being added.`
+          : ''}
       </p>
       <ul className="plain-list">
         {r.data.meetings.map((x) => (
@@ -482,6 +502,9 @@ function Crs({ bill }: { bill: BillDetail }) {
       <p className="ledger-note">
         Reports by Congress’s own nonpartisan researchers that name {bill.citation}
         {bill.law ? ` or Pub. L. No. ${bill.law}` : ''}, latest first.
+        {r.data.coverage && !r.data.coverage.complete && r.data.coverage.completeAfter
+          ? ` Every report updated since ${longDate(r.data.coverage.completeAfter)} is in; older reports are still being added.`
+          : ''}
       </p>
       <ul className="plain-list crs-list">
         {shown.map((c) => (

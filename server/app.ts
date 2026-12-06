@@ -325,7 +325,7 @@ export function createApp(cfg: AppConfig) {
       fail(res, 404, 'not_found', 'That bill id is not one PoliScope recognises.');
       return;
     }
-    res.json({ billId: id, available: cfg.corpus.hasTable('meeting_bills'), meetings: cfg.corpus.meetingsFor(id) });
+    res.json({ billId: id, available: cfg.corpus.hasTable('meeting_bills'), meetings: cfg.corpus.meetingsFor(id), coverage: meetingsCoverage(cfg.corpus) });
   });
 
   app.get('/api/bills/:id/crs', (req, res) => {
@@ -334,7 +334,7 @@ export function createApp(cfg: AppConfig) {
       fail(res, 404, 'not_found', 'That bill id is not one PoliScope recognises.');
       return;
     }
-    res.json({ billId: id, available: cfg.corpus.hasTable('crs_bills'), reports: cfg.corpus.crsFor(id) });
+    res.json({ billId: id, available: cfg.corpus.hasTable('crs_bills'), reports: cfg.corpus.crsFor(id), coverage: crsCoverage(cfg.corpus) });
   });
 
   app.get(
@@ -616,4 +616,31 @@ export function rollCallUrl(v: { chamber: 'House' | 'Senate'; congress: number; 
   if (v.chamber === 'House') return `https://clerk.house.gov/Votes/${v.date.slice(0, 4)}${v.roll}`;
   const s = v.session ?? 1;
   return `https://www.senate.gov/legislative/LIS/roll_call_votes/vote${v.congress}${s}/vote_${v.congress}_${s}_${String(v.roll).padStart(5, '0')}.htm`;
+}
+
+/**
+ * What the hearings data covers while it loads newest first: the first year of the oldest Congress whose meetings
+ * are all in, counting back from the newest without a gap. Complete is true when every listed Congress is in.
+ */
+export function meetingsCoverage(corpus: Corpus): { fromYear: number | null; complete: boolean } {
+  const raw = corpus.meta('meetings_coverage');
+  if (!raw) return { fromYear: null, complete: false };
+  const c = JSON.parse(raw) as Record<string, { listed: number; fetched: number }>;
+  const congresses = Object.keys(c).map(Number).sort((a, b) => b - a);
+  let oldest: number | null = null;
+  for (const n of congresses) {
+    const x = c[n]!;
+    if (x.listed > 0 && x.fetched >= x.listed) oldest = n;
+    else break;
+  }
+  const complete = congresses.every((n) => c[n]!.fetched >= c[n]!.listed);
+  return { fromYear: oldest === null ? null : 1789 + (oldest - 1) * 2, complete };
+}
+
+/** What the CRS data covers while it loads newest first: every report updated after this date is in. */
+export function crsCoverage(corpus: Corpus): { completeAfter: string | null; complete: boolean } {
+  const raw = corpus.meta('crs_coverage');
+  if (!raw) return { completeAfter: null, complete: false };
+  const c = JSON.parse(raw) as { listed: number; fetched: number; completeAfter: string | null };
+  return { completeAfter: c.completeAfter, complete: c.completeAfter === null };
 }
