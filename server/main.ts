@@ -49,8 +49,9 @@ const app = createApp({
   askPer10Min: num(env.RATE_LIMIT_PER_10MIN, 8),
   askPerDay: num(env.RATE_LIMIT_PER_DAY, 40),
   keys: {
-    congress: env.CONGRESS_API_KEY || 'DEMO_KEY',
-    fec: env.FEC_API_KEY || 'DEMO_KEY',
+    // One api.data.gov key serves Congress.gov and OpenFEC; without it both fall back to the public demo key.
+    congress: env.DATA_GOV_API_KEY || env.CONGRESS_API_KEY || 'DEMO_KEY',
+    fec: env.DATA_GOV_API_KEY || env.FEC_API_KEY || 'DEMO_KEY',
     lda: env.LDA_API_KEY || undefined,
   },
   webDir: env.WEB_DIR ? resolve(env.WEB_DIR) : undefined,

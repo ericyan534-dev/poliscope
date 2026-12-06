@@ -7,9 +7,9 @@ c3320351c21292fb353a https://www.govinfo.gov/content/pkg/PLAW-117publ169/uslm/PL
 c39549cc0bd0a73c2447 https://www.govinfo.gov/content/pkg/BILLS-117hr5376pcs/xml/BILLS-117hr5376pcs.xml
 6222564ff0c16f0c0ee6 https://www.govinfo.gov/bulkdata/BILLSTATUS/118/hr/BILLSTATUS-118hr7521.xml
 8d20fca11ca8ea4e54f9 https://lda.gov/api/v1/filings/?filing_specific_lobbying_issues=H.R.%207521&filing_year=2023&page_size=25
-d31a8ff9fb8dd9e3807c https://api.open.fec.gov/v1/candidate/H6WI08155/totals/?cycle=2022&api_key=KEY
+d31a8ff9fb8dd9e3807c https://api.open.fec.gov/v1/candidate/H6WI08155/totals/?cycle=2022
 71882d25c20dbcb67690 https://lda.gov/api/v1/filings/?filing_specific_lobbying_issues=H.R.%207521&filing_year=2024&page_size=25
 ca195b647f2604f9ad1c https://lda.gov/api/v1/filings/?filing_specific_lobbying_issues=H.R.+7521&filing_year=2024&page=2&page_size=25
 7ac2826d00a22e836987 https://lda.gov/api/v1/filings/?filing_specific_lobbying_issues=H.R.+7521&filing_year=2024&page=3&page_size=25
 d24afb72b3b1324f9182 https://www.govinfo.gov/bulkdata/BILLSTATUS/119/s/BILLSTATUS-119s4512.xml
-96aaaf462f58fcf709b2 https://api.congress.gov/v3/bill/119/s/4512?format=json&api_key=KEY
+96aaaf462f58fcf709b2 https://api.congress.gov/v3/bill/119/s/4512?format=json
