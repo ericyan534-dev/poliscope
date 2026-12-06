@@ -21,6 +21,7 @@ import { compareVersions, sectionDiff, versionsReport } from './tools/policyDna.
 import { memberProfile } from './tools/memberProfile.ts';
 import { decisiveVotes } from './sources/votes.ts';
 import { rulesForLaw } from './sources/fedreg.ts';
+import { districtFor } from './sources/census.ts';
 import { contributionsFor, contributionYears, orgProfile, searchClients, summariseOrg } from './sources/lda.ts';
 
 export interface AppConfig {
@@ -312,6 +313,24 @@ export function createApp(cfg: AppConfig) {
       });
     }),
   );
+  app.get('/api/bills/:id/meetings', (req, res) => {
+    const id = String(req.params.id);
+    if (!parseBillId(id)) {
+      fail(res, 404, 'not_found', 'That bill id is not one PoliScope recognises.');
+      return;
+    }
+    res.json({ billId: id, available: cfg.corpus.hasTable('meeting_bills'), meetings: cfg.corpus.meetingsFor(id) });
+  });
+
+  app.get('/api/bills/:id/crs', (req, res) => {
+    const id = String(req.params.id);
+    if (!parseBillId(id)) {
+      fail(res, 404, 'not_found', 'That bill id is not one PoliScope recognises.');
+      return;
+    }
+    res.json({ billId: id, available: cfg.corpus.hasTable('crs_bills'), reports: cfg.corpus.crsFor(id) });
+  });
+
   app.get(
     '/api/bills/:id/rules',
     withBill(async (_req, res, bill) => {
@@ -378,6 +397,39 @@ export function createApp(cfg: AppConfig) {
       // Name each bill the filings mention when the index holds it.
       const bills = mergeBills(profile.bills.map((b) => resolveMention(cfg.corpus, b)));
       res.json({ ...profile, bills });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // An address goes in the request body, so it never appears in a URL or a log line; it is used once and dropped.
+  app.post('/api/district', async (req, res, next) => {
+    const address = typeof req.body?.address === 'string' ? req.body.address.trim().slice(0, 200) : '';
+    if (address.length < 6 || !/\d/.test(address)) {
+      fail(res, 400, 'bad_input', 'Type a street address with a house number, city and state.');
+      return;
+    }
+    try {
+      const d = await districtFor(address);
+      if (!d) {
+        res.json({ found: false });
+        return;
+      }
+      res.json({
+        found: true,
+        matchedAddress: d.matchedAddress,
+        state: d.state,
+        district: d.district,
+        members: cfg.corpus.delegationFor(d.state, d.district).map((p) => ({
+          bioguide: p.bioguide,
+          name: p.name,
+          party: p.party,
+          state: p.state,
+          district: p.district,
+          chamber: p.chamber,
+          current: p.current === 1,
+        })),
+      });
     } catch (err) {
       next(err);
     }
@@ -481,6 +533,8 @@ export function createApp(cfg: AppConfig) {
             ? 'the FEC'
             : err.host.includes('federalregister')
               ? 'the Federal Register'
+              : err.host.includes('census')
+                ? 'the Census Bureau’s address lookup'
               : err.host.includes('senate.gov') || err.host.includes('clerk.house')
                 ? 'the chamber’s vote records'
                 : 'Congress.gov';

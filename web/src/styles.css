@@ -2229,6 +2229,31 @@ table.ledger {
 .cast-cell[data-cast='Present'] {
   color: var(--ink-2);
 }
+.crs-summary {
+  font-family: var(--law);
+  font-size: var(--t-15);
+  line-height: 1.5;
+  color: var(--ink);
+}
+.evidence {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  justify-items: start;
+}
+.evidence-line {
+  margin: 0;
+  font-size: var(--t-15);
+}
+.address .section-sub {
+  max-width: 62ch;
+  margin-top: 8px;
+}
+.or-line {
+  margin: 22px 0 8px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
 .area-pick {
   display: grid;
   gap: 4px;

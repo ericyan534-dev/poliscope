@@ -2,7 +2,7 @@
 import { rmSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { buildFts, createIndex } from '../server/corpus/ingest.ts';
-import { EXTRAS_SCHEMA, VOTES_SCHEMA } from '../server/corpus/extras.ts';
+import { CRS_SCHEMA, EXTRAS_SCHEMA, MEETINGS_SCHEMA, VOTES_SCHEMA } from '../server/corpus/extras.ts';
 
 const src = process.argv[2] ?? 'data/corpus.sqlite';
 // Members whose campaign money the tests read.
@@ -37,6 +37,16 @@ if (db.prepare("SELECT 1 FROM src.sqlite_master WHERE name = 'member_votes'").ge
   const ids = MEMBERS.map((m) => `'${m}'`).join(',');
   db.exec(`INSERT INTO member_votes SELECT * FROM src.member_votes WHERE bioguide IN (${ids})`);
   db.exec(`INSERT INTO roll_calls SELECT * FROM src.roll_calls WHERE key IN (SELECT roll_key FROM member_votes)`);
+}
+db.exec(CRS_SCHEMA);
+if (db.prepare("SELECT 1 FROM src.sqlite_master WHERE name = 'crs_bills'").get()) {
+  db.exec(`INSERT INTO crs_bills SELECT * FROM src.crs_bills WHERE bill_id IN ('117-hr-5376', '118-hr-7521', '117-hr-4346', '118-hr-815')`);
+  db.exec(`INSERT INTO crs_reports SELECT * FROM src.crs_reports WHERE id IN (SELECT report_id FROM crs_bills)`);
+}
+db.exec(MEETINGS_SCHEMA);
+if (db.prepare("SELECT 1 FROM src.sqlite_master WHERE name = 'meeting_bills'").get()) {
+  db.exec(`INSERT INTO meeting_bills SELECT * FROM src.meeting_bills WHERE bill_id IN ('117-hr-5376', '118-hr-7521', '117-hr-4346', '118-hr-815')`);
+  db.exec(`INSERT INTO meetings SELECT * FROM src.meetings WHERE event_id IN (SELECT event_id FROM meeting_bills)`);
 }
 buildFts(db);
 db.exec('DETACH src');

@@ -110,6 +110,33 @@ function toBill(r: BillRow): IndexedBill {
   };
 }
 
+export interface MeetingRow {
+  eventId: string;
+  chamber: string;
+  congress: number;
+  date: string | null;
+  type: string | null;
+  status: string | null;
+  title: string;
+  committees: string | null;
+  url: string;
+  via: 'related' | 'title';
+}
+
+export interface CrsReport {
+  id: string;
+  title: string;
+  published: string | null;
+  updated: string | null;
+  status: string | null;
+  kind: string | null;
+  authors: string | null;
+  summary: string | null;
+  url: string;
+  pdf: string | null;
+  via: 'bill' | 'law';
+}
+
 export interface MemberVoteRow {
   chamber: 'House' | 'Senate';
   congress: number;
@@ -339,6 +366,16 @@ export class Corpus {
     return out;
   }
 
+  /** The sitting senators for a state and the representative for one of its districts. */
+  delegationFor(state: string, district: string): PersonRow[] {
+    if (!this.hasTable('people')) return [];
+    return this.db
+      .prepare(
+        "SELECT * FROM people WHERE current = 1 AND state = ? AND (chamber = 'Senate' OR district = ?) ORDER BY chamber DESC, name",
+      )
+      .all(state, district) as PersonRow[];
+  }
+
   searchPeople(q: string, limit = 12): PersonRow[] {
     if (!this.hasTable('people')) return [];
     const state = stateCode(q);
@@ -378,6 +415,28 @@ export class Corpus {
       )
       .all(bioguide, limit) as BillRow[];
     return { count: counts.n, laws: counts.laws ?? 0, passed: counts.passed ?? 0, bills: rows.map(toBill) };
+  }
+
+  /** Committee hearings and markups that took up the bill, oldest first. */
+  meetingsFor(billId: string): MeetingRow[] {
+    if (!this.hasTable('meeting_bills')) return [];
+    return this.db
+      .prepare(
+        `SELECT m.event_id AS eventId, m.chamber, m.congress, m.date, m.type, m.status, m.title, m.committees, m.url, b.via
+         FROM meeting_bills b JOIN meetings m ON m.event_id = b.event_id WHERE b.bill_id = ? ORDER BY m.date LIMIT 40`,
+      )
+      .all(billId) as MeetingRow[];
+  }
+
+  /** CRS reports that name the bill or the public law it became. */
+  crsFor(billId: string): CrsReport[] {
+    if (!this.hasTable('crs_bills')) return [];
+    return this.db
+      .prepare(
+        `SELECT r.id, r.title, r.published, r.updated, r.status, r.kind, r.authors, r.summary, r.url, r.pdf, c.via
+         FROM crs_bills c JOIN crs_reports r ON r.id = c.report_id WHERE c.bill_id = ? ORDER BY r.updated DESC LIMIT 40`,
+      )
+      .all(billId) as CrsReport[];
   }
 
   /** A member's votes on passing bills and resolutions, with counts by how they voted. */

@@ -28,6 +28,33 @@ export interface MemberHit {
   current: boolean;
 }
 
+export interface MeetingItem {
+  eventId: string;
+  chamber: string;
+  congress: number;
+  date: string | null;
+  type: string | null;
+  status: string | null;
+  title: string;
+  committees: string | null;
+  url: string;
+  via: 'related' | 'title';
+}
+
+export interface CrsReportRow {
+  id: string;
+  title: string;
+  published: string | null;
+  updated: string | null;
+  status: string | null;
+  kind: string | null;
+  authors: string | null;
+  summary: string | null;
+  url: string;
+  pdf: string | null;
+  via: 'bill' | 'law';
+}
+
 export type VoteFilter = 'all' | 'yea' | 'nay' | 'present' | 'missed';
 
 export interface MemberVote {
@@ -95,6 +122,10 @@ export const api = {
   search: (q: string, signal?: AbortSignal) =>
     getJson<{ hits: (BillSummary & { why: string })[] }>(`/api/search?q=${encodeURIComponent(q)}`, signal),
   votes: (id: string, signal?: AbortSignal) => getJson<{ billId: string; votes: RollCall[] }>(`/api/bills/${id}/votes`, signal),
+  meetings: (id: string, signal?: AbortSignal) =>
+    getJson<{ billId: string; available: boolean; meetings: MeetingItem[] }>(`/api/bills/${id}/meetings`, signal),
+  crs: (id: string, signal?: AbortSignal) =>
+    getJson<{ billId: string; available: boolean; reports: CrsReportRow[] }>(`/api/bills/${id}/crs`, signal),
   rules: (id: string, signal?: AbortSignal) => getJson<{ billId: string; rules: RulesReport | null }>(`/api/bills/${id}/rules`, signal),
   members: (q: string, signal?: AbortSignal) => getJson<{ hits: MemberHit[] }>(`/api/members?q=${encodeURIComponent(q)}`, signal),
   member: (id: string, cycle: number | null, signal?: AbortSignal) =>
@@ -103,6 +134,23 @@ export const api = {
     getJson<{
       bills: ({ id: string; found: false } | { id: string; found: true; citation: string; title: string; status: string; latestAction: { date: string; text: string } | null })[];
     }>(`/api/bills/status?ids=${ids.map(encodeURIComponent).join(',')}`, signal),
+  district: async (address: string) => {
+    const res = await fetch('/api/district', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ address }),
+    }).catch(() => {
+      throw new ApiError('network', 'PoliScope could not be reached. Check your connection and try again.');
+    });
+    const body = (await res.json().catch(() => null)) as
+      | ({ error?: { code: string; message: string } } & (
+          | { found: false }
+          | { found: true; matchedAddress: string; state: string; district: string; members: MemberHit[] }
+        ))
+      | null;
+    if (!res.ok || !body) throw new ApiError(body?.error?.code ?? 'internal', body?.error?.message ?? 'Something went wrong. Please try again.');
+    return body;
+  },
   memberVotes: (id: string, cast: VoteFilter, page: number, signal?: AbortSignal) =>
     getJson<MemberVotes>(`/api/members/${id}/votes?cast=${cast}&page=${page}`, signal),
   sponsored: (id: string, kind: 'all' | 'bills' | 'resolutions', area: string | null, page: number, signal?: AbortSignal) =>

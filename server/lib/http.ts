@@ -14,6 +14,7 @@ export const ALLOWED_HOSTS = new Set([
   'clerk.house.gov',
   'www.senate.gov',
   'www.federalregister.gov',
+  'geocoding.geo.census.gov',
 ]);
 
 export class UpstreamError extends Error {

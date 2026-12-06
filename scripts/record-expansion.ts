@@ -17,3 +17,12 @@ process.stdout.write(`clients: ${(await searchClients('bytedance', key)).length}
 process.stdout.write(`org filings: ${(await orgProfile('BYTEDANCE INC.', [2024, 2023], key, 60_000)).filings.length}\n`);
 process.stdout.write(`ld203 items: ${(await contributionsFor(32098, 2024, key, 60_000)).contributions}\n`);
 process.stdout.write(`ld203 years: ${JSON.stringify(await contributionYears(32098, key, new Date('2026-12-06T12:00:00Z')))}\n`);
+// The two-part question about the CHIPS Act reads its lobbying reports and campaign totals.
+{
+  const { Corpus } = await import('../server/corpus/db.ts');
+  const { influenceReport } = await import('../server/tools/influenceLookup.ts');
+  const corpus = Corpus.open(process.env.CORPUS ?? 'data/corpus.sqlite');
+  const chips = await fetchBill(parseBillId('117-hr-4346')!);
+  const r = await influenceReport(corpus, chips, { ldaApiKey: key, fecApiKey: process.env.DATA_GOV_API_KEY || 'DEMO_KEY' });
+  process.stdout.write(`chips lobbying: ${r.lobbying.filingCount} reports, complete ${r.lobbying.complete}\n`);
+}

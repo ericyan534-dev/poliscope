@@ -12,10 +12,12 @@ interface ThreadProps {
   /** Keeps every question about one bill (the bill page). */
   billId?: string;
   billCitation?: string;
+  /** The bill's status, so the suggested question fits where the bill is. */
+  billStatus?: string;
 }
 
 /** A conversation held in the page only: history goes to the server with each question and is kept nowhere. */
-export function Thread({ initialTurns = [], start, billId, billCitation }: ThreadProps) {
+export function Thread({ initialTurns = [], start, billId, billCitation, billStatus }: ThreadProps) {
   const [turns, setTurns] = useState<TurnState[]>(initialTurns);
   const [busy, setBusy] = useState(false);
   const abort = useRef<AbortController | null>(null);
@@ -82,7 +84,7 @@ export function Thread({ initialTurns = [], start, billId, billCitation }: Threa
         <AskField
           label={turns.length === 0 ? (subject ? `Ask about ${subject}` : 'Your question') : 'Ask a follow-up'}
           hint={subject ? `Questions stay about ${subject} unless you name another bill.` : undefined}
-          placeholder={suggestion(subject, turns.map((t) => t.question))}
+          placeholder={suggestion(subject, turns.map((t) => t.question), billStatus)}
           busy={busy}
           onAsk={(q) => void run(q)}
         />
@@ -91,11 +93,19 @@ export function Thread({ initialTurns = [], start, billId, billCitation }: Threa
   );
 }
 
-const BILL_SUGGESTIONS = ['Has it passed either chamber?', 'Who lobbied on it?', 'What changed between its versions?', 'Who are its cosponsors?'];
+/** The first question worth asking depends on where the bill stands. */
+function firstQuestion(status: string | undefined): string {
+  if (!status) return 'Has it passed either chamber?';
+  if (/law/i.test(status)) return 'What changed between the House and Senate versions?';
+  if (/veto/i.test(status)) return 'How did each chamber vote, and was there a vote to override the veto?';
+  if (/passed (both|house|senate)|resolving|president/i.test(status)) return 'How did each chamber vote on it?';
+  return 'Has a committee acted on it yet?';
+}
 
 /** A follow-up suggestion the visitor has not already asked. */
-function suggestion(subject: string | undefined, asked: string[]): string {
+export function suggestion(subject: string | undefined, asked: string[], status?: string): string {
   if (!subject) return 'Which bills in this Congress deal with insulin prices?';
   const done = new Set(asked.map((q) => q.toLowerCase()));
-  return BILL_SUGGESTIONS.find((s) => !done.has(s.toLowerCase())) ?? 'Ask another question about this bill';
+  const list = [firstQuestion(status), 'Who lobbied on it?', 'What changed between its versions?', 'Who are its cosponsors?'];
+  return list.find((s) => !done.has(s.toLowerCase())) ?? 'Ask another question about this bill';
 }

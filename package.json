@@ -19,7 +19,9 @@
     "ingest": "tsx scripts/ingest.ts",
     "precompute": "tsx --env-file-if-exists=.env scripts/precompute.ts",
     "ingest:extras": "tsx scripts/ingest-extras.ts",
-    "ingest:votes": "tsx scripts/ingest-votes.ts"
+    "ingest:votes": "tsx scripts/ingest-votes.ts",
+    "ingest:crs": "tsx --env-file-if-exists=.env scripts/ingest-crs.ts",
+    "ingest:meetings": "tsx --env-file-if-exists=.env scripts/ingest-meetings.ts"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",

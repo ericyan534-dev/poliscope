@@ -80,7 +80,7 @@ type S = typeof State.State;
 export function focusOf(question: string): Focus {
   return {
     versions: /chang|version|differ|amend|rewr|replac|between the (house|senate)|house and (the )?senate|senate and (the )?house|text/i.test(question),
-    influence: /lobby|who funds|funded by|funders?\b|donor|money|financ|contribut|\bpacs?\b|campaign|paid|raise/i.test(question),
+    influence: /lobb(y|ied|ies|ying|yist)|who funds|funded by|funders?\b|donor|money|financ|contribut|\bpacs?\b|campaign|paid|raise/i.test(question),
     status: /pass|status|vote|sign|law\b|where is|happen|chamber|stage|progress|veto/i.test(question),
     content: /what does|what would|provision|section|require|say|cover|do\b|does it|insulin|tax|price|cost/i.test(question),
   };
@@ -311,7 +311,7 @@ export function buildGraph(deps: GraphDeps) {
     }
     const verdict = gate.verdict();
     step(config, 'compose', 'done');
-    if (verdict === 'ok') return { answer: { text: gate.text(), mode: 'model' } };
+    if (verdict === 'ok') return { answer: { text: completeAnswer(gate.text(), s, evidence), mode: 'model' } };
     const why =
       verdict === 'advice'
         ? 'The written answer strayed into opinion, so PoliScope replaced it with one assembled directly from the record.'
@@ -406,4 +406,16 @@ export async function* runGraph(
 ): AsyncGenerator<AskEvent> {
   const stream = await graph.stream({ question, context }, { streamMode: 'custom', signal });
   for await (const event of stream) yield event as AskEvent;
+}
+
+/**
+ * A written answer to a question that asks about lobbying or money must say what that record shows. When it cites
+ * none of the lobbying or finance passages, the record's own sentences on them are added as a closing paragraph.
+ */
+export function completeAnswer(text: string, s: Pick<S, 'focus' | 'index'>, evidence: BillEvidence | null): string {
+  if (!s.focus.influence || !s.index || !evidence?.influence) return text;
+  const ids = [...s.index.ids.lobbying, ...s.index.ids.finance];
+  if (ids.length === 0 || ids.some((n) => text.includes(`[${n}]`))) return text;
+  const money = recordBillAnswer(evidence, s.index, { influence: true, versions: false, status: false, content: false }).trim();
+  return money ? `${text.trim()}\n\n${money}` : text;
 }

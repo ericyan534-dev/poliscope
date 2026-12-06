@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { RollCall } from '../../../shared/types.ts';
 import { STATES, stateCode } from '../../../shared/states.ts';
@@ -88,9 +88,9 @@ function RollCallCard({ v }: { v: RollCall }) {
   );
   const passed = /pass|agreed|concurred/i.test(v.result);
   return (
-    <article className="panel vote" aria-labelledby={`vote-${v.chamber}-${v.roll}`}>
+    <article className="panel vote" id={`vote-${v.chamber}-${v.roll}`} aria-labelledby={`vote-title-${v.chamber}-${v.roll}`}>
       <header className="vote-head">
-        <h3 id={`vote-${v.chamber}-${v.roll}`}>
+        <h3 id={`vote-title-${v.chamber}-${v.roll}`}>
           <span className={`roundel r-${v.chamber === 'House' ? 'house' : 'senate'}`} aria-hidden="true">
             {v.chamber[0]}
           </span>
@@ -180,6 +180,10 @@ function RollCallCard({ v }: { v: RollCall }) {
 }
 
 export function VotesList({ votes, citation }: { votes: RollCall[]; citation: string }) {
+  useEffect(() => {
+    const hash = window.location.hash.slice(1);
+    if (hash) document.getElementById(hash)?.scrollIntoView({ block: 'start' });
+  }, []);
   if (votes.length === 0) {
     return (
       <section className="panel">

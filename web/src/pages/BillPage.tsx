@@ -109,7 +109,7 @@ export function BillPage() {
           <Record bill={b} />
         )}
       </div>
-      <Thread key={b.id} billId={b.id} billCitation={b.citation} />
+      <Thread key={b.id} billId={b.id} billCitation={b.citation} billStatus={b.status} />
     </div>
   );
 }
@@ -177,6 +177,7 @@ function Route({ bill }: { bill: BillDetail }) {
               ))}
             </ul>
           )}
+          <StationEvidence bill={bill} st={st} />
           {st.id === 'law' && bill.law && st.reached && (
             <p className="explain">
               <Link to={`/bill/${bill.id}#rules`}>See the rules agencies have published under Pub. L. No. {bill.law}</Link>
@@ -232,6 +233,64 @@ function Route({ bill }: { bill: BillDetail }) {
         </div>
       </div>
     </section>
+  );
+}
+
+const DECISIVE_VOTE = /Passed|concurred|agreed to|agree to|On passage|Conference report|override|suspend the rules and pass/i;
+
+/** What backs this step of the route: its recorded votes, the committee's reports and its hearings and markups. */
+function StationEvidence({ bill, st }: { bill: BillDetail; st: Station }) {
+  const needsMeetings = st.id === 'committee';
+  const m = useLoad((s) => (needsMeetings ? api.meetings(bill.id, s) : Promise.resolve(null)), [bill.id, String(needsMeetings)]);
+  const seen = new Set<string>();
+  const votes = st.actions.filter((a) => {
+    if (!a.vote || !DECISIVE_VOTE.test(a.text) || /^Motion (to|by)|Cloture|to table|recommit/i.test(a.text)) return false;
+    const k = `${a.vote.chamber}-${a.vote.roll}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  const meetings = m.state === 'ok' && m.data ? m.data.meetings : [];
+  const reports = st.id === 'committee' ? bill.reports : [];
+  if (votes.length === 0 && meetings.length === 0 && reports.length === 0) return null;
+  return (
+    <div className="evidence">
+      {votes.map((a) => (
+        <Link key={`${a.vote!.chamber}-${a.vote!.roll}`} className="chip" to={`/bill/${bill.id}/votes#vote-${a.vote!.chamber}-${a.vote!.roll}`}>
+          How each member voted on {a.vote!.chamber} roll call {a.vote!.roll}
+        </Link>
+      ))}
+      {reports.length > 0 && (
+        <p className="evidence-line">
+          Committee {reports.length === 1 ? 'report' : 'reports'}:{' '}
+          {reports.slice(0, 4).map((r, i) => (
+            <span key={r.citation}>
+              {i > 0 && ', '}
+              <a href={r.url} target="_blank" rel="noreferrer">
+                {r.citation.replace(',', ', ')}
+              </a>
+            </span>
+          ))}
+          {reports.length > 4 ? ` and ${reports.length - 4} more in the record` : ''}
+        </p>
+      )}
+      {meetings.length > 0 && (
+        <ul className="station-committees" aria-label="Hearings and markups that took up the bill">
+          {meetings.slice(0, 5).map((x) => (
+            <li key={x.eventId}>
+              <a href={x.url} target="_blank" rel="noreferrer">
+                {x.type ?? 'Meeting'}, {longDate(x.date)}
+              </a>
+              <span>
+                {x.committees ? `${x.committees}. ` : ''}
+                {x.title.length > 140 ? `${x.title.slice(0, 138)}…` : x.title}
+              </span>
+            </li>
+          ))}
+          {meetings.length > 5 && <li><span>{meetings.length - 5} more hearings and markups are listed in the record.</span></li>}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -299,6 +358,8 @@ function Record({ bill: b }: { bill: BillDetail }) {
           </a>
         </div>
       </section>
+      <Crs bill={b} />
+      <Meetings bill={b} />
       <Paperwork bill={b} />
       <Related bill={b} />
       </div>
@@ -367,6 +428,73 @@ function Paperwork({ bill: b }: { bill: BillDetail }) {
             </button>
           )}
         </>
+      )}
+    </section>
+  );
+}
+
+/** Hearings and markups that took up the bill, from Congress.gov's committee schedule. */
+function Meetings({ bill }: { bill: BillDetail }) {
+  const r = useLoad((s) => api.meetings(bill.id, s), [bill.id]);
+  if (r.state !== 'ok' || !r.data.available || r.data.meetings.length === 0) return null;
+  return (
+    <section className="panel" aria-labelledby="meetings-title">
+      <h2 id="meetings-title">Hearings and markups ({r.data.meetings.length})</h2>
+      <p className="ledger-note">
+        Committee meetings that Congress.gov ties to {bill.citation}, or whose title names it, oldest first.
+      </p>
+      <ul className="plain-list">
+        {r.data.meetings.map((x) => (
+          <li key={x.eventId}>
+            <a href={x.url} target="_blank" rel="noreferrer">
+              {x.title.length > 160 ? `${x.title.slice(0, 158)}…` : x.title}
+            </a>
+            <span className="sub">
+              {x.type ?? 'Meeting'}, {longDate(x.date)}
+              {x.committees ? `, ${x.committees}` : ''}
+              {x.status && x.status !== 'Scheduled' ? `. ${x.status}` : ''}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Reports by the Congressional Research Service that name this bill or its public law: plain-language explainers. */
+function Crs({ bill }: { bill: BillDetail }) {
+  const r = useLoad((s) => api.crs(bill.id, s), [bill.id]);
+  const [all, setAll] = useState(false);
+  if (r.state !== 'ok' || !r.data.available || r.data.reports.length === 0) return null;
+  const list = r.data.reports;
+  const shown = all ? list : list.slice(0, 3);
+  return (
+    <section className="panel" aria-labelledby="crs-title">
+      <h2 id="crs-title">Explained by the Congressional Research Service ({list.length})</h2>
+      <p className="ledger-note">
+        Reports by Congress’s own nonpartisan researchers that name {bill.citation}
+        {bill.law ? ` or Pub. L. No. ${bill.law}` : ''}, latest first.
+      </p>
+      <ul className="plain-list crs-list">
+        {shown.map((c) => (
+          <li key={c.id}>
+            <a href={c.url} target="_blank" rel="noreferrer">
+              {c.title}
+            </a>
+            <span className="sub">
+              {c.id}
+              {c.updated ? `, updated ${longDate(c.updated)}` : ''}
+              {c.authors ? `, by ${c.authors}` : ''}
+              {c.status && c.status !== 'Active' ? `. ${c.status}` : ''}
+            </span>
+            {c.summary && <span className="crs-summary">{c.summary}</span>}
+          </li>
+        ))}
+      </ul>
+      {list.length > 3 && (
+        <button className="chip show-all" type="button" onClick={() => setAll((v) => !v)}>
+          {all ? 'Show the latest three' : `Show all ${list.length}`}
+        </button>
       )}
     </section>
   );
