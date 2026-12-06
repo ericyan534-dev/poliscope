@@ -38,7 +38,7 @@ export function Failure({ message }: { message: string }) {
 
 export function Loading({ what }: { what: string }) {
   return (
-    <div>
+    <div role="status" aria-busy="true">
       <p className="section-sub">{what}</p>
       <div className="skeleton" aria-hidden="true">
         <span />
