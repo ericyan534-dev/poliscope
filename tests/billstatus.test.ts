@@ -90,3 +90,12 @@ describe('committees, reports and cost estimates', () => {
     expect(tiktok.committees.some((c) => /Energy and Commerce/.test(c.name))).toBe(true);
   });
 });
+
+describe('related bills', () => {
+  it('lists the bills BILLSTATUS relates, with the relationship and their latest action', () => {
+    expect(ira.relatedBills.length).toBe(74);
+    expect(ira.relatedBills[0]).toMatchObject({ id: '117-hr-1791', citation: 'H.R. 1791', title: 'CHIPP Act', relationships: ['Related bill'] });
+    const h815 = tiktok.relatedBills.find((r) => r.id === '118-hr-815');
+    expect(h815?.latestAction.text).toBe('Became Public Law No: 118-50.');
+  });
+});

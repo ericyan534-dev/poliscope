@@ -79,13 +79,17 @@ function lobbyistsOn(f: FilingT, bill?: { type: BillType; number: number }): { n
   );
 }
 
-export function groupByClient(filings: FilingT[], bill?: { type: BillType; number: number }): LobbyingClient[] {
+export function groupByClient(
+  filings: FilingT[],
+  bill?: { type: BillType; number: number },
+  titlesOf?: Map<string, string[]>,
+): LobbyingClient[] {
   const byClient = new Map<string, LobbyingClient>();
   for (const f of filings) {
     const key = f.client.name.trim().toUpperCase();
     const entry =
       byClient.get(key) ??
-      ({ client: titleCase(f.client.name), clientId: f.client.id ?? null, registrants: [], registrantIds: [], lobbyists: [], filings: [], total: 0 } as LobbyingClient);
+      ({ client: titleCase(f.client.name), clientId: f.client.id ?? null, registrants: [], registrantIds: [], lobbyists: [], titlesUsed: [], filings: [], total: 0 } as LobbyingClient);
     const registrant = titleCase(f.registrant.name);
     if (!entry.registrants.includes(registrant)) {
       entry.registrants.push(registrant);
@@ -94,6 +98,7 @@ export function groupByClient(filings: FilingT[], bill?: { type: BillType; numbe
     for (const l of lobbyistsOn(f, bill)) {
       if (!entry.lobbyists.some((x) => x.name === l.name)) entry.lobbyists.push(l);
     }
+    for (const t of titlesOf?.get(f.filing_uuid) ?? []) if (!entry.titlesUsed.includes(t)) entry.titlesUsed.push(t);
     const amount = filingAmount(f);
     entry.filings.push({
       uuid: f.filing_uuid,
@@ -224,8 +229,16 @@ const ContributionPage = z.object({ count: z.number(), next: z.string().nullable
 /** Folds LD-203 reports into contributions by payee. Each item is a separate contribution, so totals are real sums. */
 export function summariseContributions(registrant: string, year: number, reports: z.infer<typeof ContributionReport>[], complete: boolean): Ld203Summary {
   const byPayee = new Map<string, Ld203Summary['payees'][number]>();
+  const byFiler = new Map<string, Ld203Summary['filers'][number]>();
   let items = 0;
   for (const r of reports) {
+    const filer = r.lobbyist ? titleCase(`${r.lobbyist.first_name ?? ''} ${r.lobbyist.last_name ?? ''}`.trim()) : 'The firm itself';
+    const fr = byFiler.get(filer) ?? { filer, isFirm: !r.lobbyist, total: 0, count: 0, reportUrl: r.filing_document_url };
+    for (const it of r.contribution_items) {
+      fr.total += Number(it.amount ?? 0) || 0;
+      fr.count += 1;
+    }
+    if (r.contribution_items.length > 0) byFiler.set(filer, fr);
     for (const it of r.contribution_items) {
       const payee = titleCase((it.payee_name ?? '').trim() || 'Unnamed payee');
       const amount = Number(it.amount ?? 0) || 0;
@@ -247,8 +260,26 @@ export function summariseContributions(registrant: string, year: number, reports
     contributions: items,
     total: payees.reduce((n, p) => n + p.total, 0),
     payees: payees.slice(0, 25),
+    filers: Array.from(byFiler.values()).sort((a, b) => b.total - a.total).slice(0, 40),
     complete,
   };
+}
+
+/** The years from 2008 on in which a registrant filed LD-203 reports, checked at two requests at a time. */
+export async function contributionYears(registrantId: number, apiKey: string | undefined, now = new Date()): Promise<{ year: number; reports: number }[]> {
+  const headers: Record<string, string> = apiKey ? { authorization: `Token ${apiKey}` } : {};
+  const thisYear = now.getUTCFullYear();
+  const years = Array.from({ length: 8 }, (_, i) => thisYear - i).filter((y) => y >= 2008);
+  const counted = await pooled(
+    years.map((year) => async () => {
+      const ttl = year < thisYear ? 30 * 24 * 3600_000 : 24 * 3600_000;
+      const url = `https://lda.gov/api/v1/contributions/?registrant_id=${registrantId}&filing_year=${year}&page_size=1`;
+      const data = await getJson(url, z.object({ count: z.number() }), { ttlMs: ttl, timeoutMs: 10_000, headers, retries: 3 });
+      return { year, reports: data.count };
+    }),
+    2,
+  );
+  return counted.filter((c) => c.reports > 0);
 }
 
 /** A registrant's LD-203 reports for one year (the firm's and each of its lobbyists'), within the time budget. */
@@ -393,5 +424,69 @@ export function summariseOrg(raw: OrgProfileRaw): OrgProfile {
       .sort((a, b) => b.filing_year - a.filing_year)
       .slice(0, 12)
       .map((f) => ({ year: f.filing_year, period: f.filing_period_display ?? '', registrant: titleCase(f.registrant.name), amount: filingAmount(f), url: f.filing_document_url })),
+  };
+}
+
+// ---------- Which title the filings use ----------
+
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/\s+of\s+(19|20)\d\d\b/g, '')
+    .replace(/[^a-z0-9 ]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** The words a filing puts right after the bill number, as a sample of how it named the bill. */
+function wordingAfter(description: string, type: BillType, number: number): string | null {
+  const re = new RegExp(`${SPELLINGS[type]}\\s?${number}(?!\\d)\\s*[,:\\-–—(]*\\s*([^;\\n()]{4,90})`, 'i');
+  const m = re.exec(description);
+  if (!m) return null;
+  const phrase = m[1]!.split(/\.\s|,\s(?:and\s)?(?=H\.|S\.)/)[0]!.trim();
+  return /[a-z]{3}/i.test(phrase) ? phrase.replace(/\s+/g, ' ') : null;
+}
+
+export interface TitleBreakdown {
+  titles: { title: string; filings: number }[];
+  other: { filings: number; samples: { text: string; filings: number }[] };
+  byFiling: Map<string, string[]>;
+}
+
+/**
+ * Sorts the filings by which of the bill's own titles their issue text uses. A bill number covers every version of
+ * the bill, so a number that carried several titles (Build Back Better, then the Inflation Reduction Act) mixes them.
+ */
+export function titlesNamed(filings: FilingT[], bill: { type: BillType; number: number; title: string; shortTitles: string[] }): TitleBreakdown {
+  const own = Array.from(new Map([bill.title, ...bill.shortTitles].filter(Boolean).map((t) => [norm(t), t])).entries()).filter(
+    ([n]) => n.split(' ').length >= 2,
+  );
+  const counts = new Map<string, number>();
+  const otherCounts = new Map<string, number>();
+  const byFiling = new Map<string, string[]>();
+  let other = 0;
+  for (const f of filings) {
+    const texts = f.lobbying_activities
+      .map((a) => a.description ?? '')
+      .filter((d) => d && mentionsBill(d, bill.type, bill.number));
+    const joined = norm(texts.join(' '));
+    const named = own.filter(([n]) => joined.includes(n)).map(([, t]) => t);
+    byFiling.set(f.filing_uuid, named);
+    if (named.length > 0) {
+      for (const t of named) counts.set(t, (counts.get(t) ?? 0) + 1);
+    } else {
+      other += 1;
+      const w = texts.map((d) => wordingAfter(d, bill.type, bill.number)).find(Boolean);
+      if (w) otherCounts.set(w, (otherCounts.get(w) ?? 0) + 1);
+    }
+  }
+  return {
+    titles: Array.from(counts, ([title, n]) => ({ title, filings: n })).sort((a, b) => b.filings - a.filings),
+    other: {
+      filings: other,
+      samples: Array.from(otherCounts, ([text, n]) => ({ text, filings: n }))
+        .sort((a, b) => b.filings - a.filings)
+        .slice(0, 4),
+    },
+    byFiling,
   };
 }

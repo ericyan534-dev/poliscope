@@ -15,6 +15,7 @@ createIndex(db);
 db.exec(`ATTACH '${src}' AS src`);
 db.exec(`INSERT INTO bills SELECT * FROM src.bills WHERE
   id IN ('117-hr-5376','118-hr-5376','119-hr-5376','118-hr-7521','117-hr-7521','119-hr-7521','117-hr-4346','118-hr-815')
+  OR json_extract(sponsor, '$.bioguideId') IN ('S001196', 'K000391', 'G000583')
   OR title LIKE '%insulin%' OR title LIKE '%tiktok%' OR title LIKE '%drug pric%' OR title LIKE '%foreign adversar%'
   OR rowid IN (SELECT rowid FROM src.bills WHERE rowid % 211 = 0 AND type NOT IN ('hres', 'sres'))`);
 db.exec(`INSERT INTO names SELECT * FROM src.names WHERE bill IN (SELECT rowid FROM bills)`);

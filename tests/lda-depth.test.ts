@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { billsMentioned, groupByClient, summariseContributions, summariseOrg } from '../server/sources/lda.ts';
+import { billsMentioned, groupByClient, summariseContributions, summariseOrg, titlesNamed } from '../server/sources/lda.ts';
 
 const clientFilings = JSON.parse(readFileSync('tests/fixtures/lda/lda-client-filings.json', 'utf8')).results;
 
@@ -45,5 +45,36 @@ describe('lobbying in depth', () => {
     ], true);
     expect(s).toMatchObject({ registrant: 'K&L Gates, LLP', reports: 3, reportsWithContributions: 2, contributions: 3, total: 4000 });
     expect(s.payees[0]).toMatchObject({ payee: 'Blue Dogs PAC', total: 2500, count: 2 });
+    expect(s.filers).toEqual([expect.objectContaining({ filer: 'The firm itself', isFirm: true, total: 4000, count: 3 })]);
+  });
+});
+
+describe('titles a bill number carried', () => {
+  const filing = (uuid: string, description: string) =>
+    ({
+      filing_uuid: uuid,
+      filing_year: 2022,
+      lobbying_activities: [{ description, lobbyists: [] }],
+    }) as unknown as Parameters<typeof titlesNamed>[0][number];
+  const ira = { type: 'hr' as const, number: 5376, title: 'Inflation Reduction Act of 2022', shortTitles: ['Build Back Better Act'] };
+
+  it('sorts filings by which of the bill’s own titles they use, and samples the rest', () => {
+    const r = titlesNamed(
+      [
+        filing('a', 'H.R. 5376, Build Back Better Act, tax provisions'),
+        filing('b', 'H.R.5376 - Build Back Better Act'),
+        filing('c', 'HR 5376, the Inflation Reduction Act; energy credits'),
+        filing('d', 'H.R. 5376, Lower Costs for Seniors drug pricing provisions'),
+        filing('e', 'H.R. 5376'),
+      ],
+      ira,
+    );
+    expect(r.titles).toEqual([
+      { title: 'Build Back Better Act', filings: 2 },
+      { title: 'Inflation Reduction Act of 2022', filings: 1 },
+    ]);
+    expect(r.other.filings).toBe(2);
+    expect(r.other.samples[0]?.text).toMatch(/^Lower Costs for Seniors/);
+    expect(r.byFiling.get('c')).toEqual(['Inflation Reduction Act of 2022']);
   });
 });

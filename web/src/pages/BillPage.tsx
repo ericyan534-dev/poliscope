@@ -300,6 +300,7 @@ function Record({ bill: b }: { bill: BillDetail }) {
         </div>
       </section>
       <Paperwork bill={b} />
+      <Related bill={b} />
       </div>
     </div>
     {b.law && <Rules bill={b} />}
@@ -371,6 +372,54 @@ function Paperwork({ bill: b }: { bill: BillDetail }) {
   );
 }
 
+const RELATION_ORDER = ['Identical bill', 'Procedurally-related', 'Related bill'];
+
+/** Bills Congress's records tie to this one: identical companions, procedural links and related bills. */
+function Related({ bill: b }: { bill: BillDetail }) {
+  const [all, setAll] = useState(false);
+  const list = b.relatedBills ?? [];
+  if (list.length === 0) return null;
+  const rank = (r: (typeof list)[number]) =>
+    (/Became Public Law/i.test(r.latestAction.text) ? -10 : 0) +
+    Math.min(3, ...r.relationships.map((x) => (RELATION_ORDER.includes(x) ? RELATION_ORDER.indexOf(x) : 3)));
+  const sorted = [...list].sort((x, y) => rank(x) - rank(y) || y.latestAction.date.localeCompare(x.latestAction.date));
+  const shown = all ? sorted : sorted.slice(0, 6);
+  const inIndex = (r: (typeof list)[number]) => r.congress >= 113;
+  return (
+    <section className="panel" aria-labelledby="related-title">
+      <h2 id="related-title">Related bills ({list.length})</h2>
+      <p className="ledger-note">
+        As the bill’s status file records them. Bills that became law come first, then identical companions in the other
+        chamber.
+      </p>
+      <ul className="plain-list">
+        {shown.map((r) => (
+          <li key={r.id}>
+            {inIndex(r) ? (
+              <Link to={`/bill/${r.id}`}>
+                {r.citation}, {ordinal(r.congress)} Congress
+              </Link>
+            ) : (
+              <span>
+                {r.citation}, {ordinal(r.congress)} Congress
+              </span>
+            )}
+            <span className="title-line">{r.title}</span>
+            <span className="sub">
+              {r.relationships.join('; ')}. Latest: {r.latestAction.text} ({longDate(r.latestAction.date)})
+            </span>
+          </li>
+        ))}
+      </ul>
+      {list.length > 6 && (
+        <button className="chip show-all" type="button" onClick={() => setAll((v) => !v)}>
+          {all ? 'Show the first six' : `Show all ${list.length}`}
+        </button>
+      )}
+    </section>
+  );
+}
+
 /** Federal Register documents citing the public law: how agencies carried it out. */
 function Rules({ bill }: { bill: BillDetail }) {
   const r = useLoad((s) => api.rules(bill.id, s), [bill.id]);
@@ -391,14 +440,19 @@ function Rules({ bill }: { bill: BillDetail }) {
       ) : r.state === 'error' ? (
         <Failure message={r.message} />
       ) : !r.data.rules || r.data.rules.mentions === 0 ? (
-        <p className="law-text">The Federal Register has published no document that cites Pub. L. No. {bill.law} by number.</p>
+        <p className="law-text">The Federal Register has published no document that contains the words “Public Law {bill.law}”. Documents that
+          name the law only as the {bill.title} would be missed by this search.</p>
       ) : (
         <>
           <p className="change-sentence">
-            {r.data.rules.mentions.toLocaleString('en-US')} Federal Register documents cite Pub. L. No. {bill.law}:{' '}
+            {r.data.rules.mentions.toLocaleString('en-US')} Federal Register documents contain the words “Public Law {bill.law}”:{' '}
             {r.data.rules.finalRules} final rules, {r.data.rules.proposedRules} proposed rules and{' '}
             {(r.data.rules.mentions - r.data.rules.finalRules - r.data.rules.proposedRules).toLocaleString('en-US')} notices
             and other documents. The latest rules come first.
+          </p>
+          <p className="ledger-note">
+            This search finds the law by its number. A document that names it only as the {bill.title} is left out, so the
+            Federal Register’s own search by name can find more.
           </p>
           <div className="table-wrap">
             <table className="ledger">
@@ -428,6 +482,9 @@ function Rules({ bill }: { bill: BillDetail }) {
           <div className="link-row">
             <a href={r.data.rules.searchUrl} target="_blank" rel="noreferrer">
               All {r.data.rules.mentions.toLocaleString('en-US')} documents on FederalRegister.gov
+            </a>
+            <a href={`https://www.federalregister.gov/documents/search?conditions%5Bterm%5D=${encodeURIComponent(`"${bill.title.replace(/ of \d{4}$/, '')}"`)}`} target="_blank" rel="noreferrer">
+              Search the Federal Register for “{bill.title.replace(/ of \d{4}$/, '')}”
             </a>
           </div>
         </>
@@ -777,6 +834,7 @@ function Money({ bill }: { bill: BillDetail }) {
           </p>
         ) : (
           <>
+            <TitlesNote l={l} citation={bill.citation} />
             <p className="ledger-note">
               {l.filingCount} reports filed in {l.years.join(' and ')} at lda.gov. Sums are income or expenses as filed: a
               firm reports its income from a client and a client lobbying for itself reports its expenses, so the two can
@@ -798,6 +856,9 @@ function Money({ bill }: { bill: BillDetail }) {
                     <tr key={c.client}>
                       <td>
                         <Link to={`/org?name=${encodeURIComponent(c.client)}`}>{c.client}</Link>
+                        {(l.titles?.length ?? 0) > 1 && c.titlesUsed?.length > 0 && (
+                          <span className="sub">Named as {c.titlesUsed.join('; ')}</span>
+                        )}
                         {c.lobbyists.length > 0 && (
                           <span className="sub">
                             Lobbyists {c.lobbyists.slice(0, 3).map((x) => x.name).join(', ')}
@@ -847,6 +908,7 @@ function Money({ bill }: { bill: BillDetail }) {
           </>
         )}
       </section>
+      <FormerPosts clients={l.clients} />
       <section className="panel" aria-labelledby="fec-title">
         <h2 id="fec-title">Campaign money of the sponsor and cosponsors</h2>
         <p className="ledger-note">
@@ -900,6 +962,94 @@ function Money({ bill }: { bill: BillDetail }) {
         )}
       </section>
     </div>
+  );
+}
+
+/** Says when one bill number carried several titles, so the counts below mix versions of the bill. */
+function TitlesNote({ l, citation }: { l: InfluenceReport['lobbying']; citation: string }) {
+  const titles = l.titles ?? [];
+  const other = l.otherWording ?? { filings: 0, samples: [] };
+  if (titles.length + (other.filings > 0 && titles.length > 0 ? 1 : 0) < 2) return null;
+  return (
+    <div className="titles-note">
+      <p>
+        <strong>
+          {citation} carried {titles.length > 1 ? `${titles.length} titles` : 'more than one name'} in these reports.
+        </strong>{' '}
+        The number covers every version of the bill, so the reports below can be about different versions.
+      </p>
+      <ul>
+        {titles.map((t) => (
+          <li key={t.title}>
+            <span className="t">{t.title}</span>
+            <span className="n">
+              {t.filings} {t.filings === 1 ? 'report' : 'reports'}
+            </span>
+          </li>
+        ))}
+        {other.filings > 0 && (
+          <li>
+            <span className="t">
+              The number with other wording or none
+              {other.samples.length > 0 && <span className="sub">For example “{other.samples[0]!.text}”</span>}
+            </span>
+            <span className="n">
+              {other.filings} {other.filings === 1 ? 'report' : 'reports'}
+            </span>
+          </li>
+        )}
+      </ul>
+      <p className="sub">A report that uses two titles counts under each.</p>
+    </div>
+  );
+}
+
+/** Lobbyists on these reports who disclosed a former government post, as the law requires. */
+function FormerPosts({ clients }: { clients: InfluenceReport['lobbying']['clients'] }) {
+  const rows = clients.flatMap((c) =>
+    c.lobbyists.filter((x) => x.coveredPosition).map((x) => ({ ...x, client: c.client, firm: c.registrants.join('; ') })),
+  );
+  const seen = new Set<string>();
+  const unique = rows.filter((r) => (seen.has(r.name) ? false : (seen.add(r.name), true)));
+  const [all, setAll] = useState(false);
+  if (unique.length === 0) return null;
+  const shown = all ? unique : unique.slice(0, 8);
+  return (
+    <section className="panel" aria-labelledby="posts-title">
+      <h2 id="posts-title">Lobbyists who disclosed a former government post</h2>
+      <p className="ledger-note">
+        Lobbyists must list any covered executive or legislative post they held in the past 20 years. {unique.length} of the
+        lobbyists on these reports did.
+      </p>
+      <div className="table-wrap">
+        <table className="ledger">
+          <thead>
+            <tr>
+              <th>Lobbyist</th>
+              <th>Former post, as disclosed</th>
+              <th>Lobbied for</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((r) => (
+              <tr key={r.name}>
+                <td>{r.name}</td>
+                <td>{r.coveredPosition}</td>
+                <td>
+                  <Link to={`/org?name=${encodeURIComponent(r.client)}`}>{r.client}</Link>
+                  <span className="sub">Filed by {r.firm}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {unique.length > 8 && (
+        <button className="chip show-all" type="button" onClick={() => setAll((v) => !v)}>
+          {all ? 'Show the first eight' : `Show all ${unique.length}`}
+        </button>
+      )}
+    </section>
   );
 }
 

@@ -76,6 +76,14 @@ function OrgResults({ q }: { q: string }) {
   );
 }
 
+/** Four-year spans from this year back to 1999, plus the span being shown if it is another. */
+function spans(from: number, to: number): [number, number][] {
+  const out: [number, number][] = [];
+  for (let t = THIS_YEAR; t >= 1999; t -= 4) out.push([Math.max(1999, t - 3), t]);
+  if (!out.some(([f, t]) => f === from && t === to)) out.unshift([from, to]);
+  return out;
+}
+
 /** One organisation's lobbying across years. */
 export function OrgPage() {
   const [params, setParams] = useSearchParams();
@@ -94,26 +102,16 @@ export function OrgPage() {
           Lobbying client
         </p>
         <h1>{r.state === 'ok' ? r.data.name : name}</h1>
-        <div className="filters" role="group" aria-label="Years shown">
-          {[
-            [to - 3, to, 'Last four years'],
-            [Math.max(1999, from - 4), from - 1, 'The four years before'],
-          ].map(([f, t, label]) => (
-            <button
-              key={String(label)}
-              type="button"
-              className="chip"
-              disabled={Number(t) < 1999}
-              aria-pressed={from === f && to === t}
-              onClick={() => setSpan(Number(f), Number(t))}
-            >
-              {label}
-            </button>
-          ))}
-          <span className="section-sub">
-            Showing {from} to {to}
-          </span>
-        </div>
+        <label className="area-pick">
+          Years
+          <select value={`${from}-${to}`} onChange={(e) => setSpan(...(e.target.value.split('-').map(Number) as [number, number]))}>
+            {spans(from, to).map(([f, t]) => (
+              <option key={f} value={`${f}-${t}`}>
+                {f} to {t}
+              </option>
+            ))}
+          </select>
+        </label>
       </header>
       {r.state === 'loading' ? (
         <Loading what={`Reading every lobbying report filed for this client from ${from} to ${to}…`} />
@@ -263,6 +261,8 @@ export function FirmPage() {
   const [params, setParams] = useSearchParams();
   const year = Math.min(THIS_YEAR, Math.max(2008, Number(params.get('year')) || THIS_YEAR - 1));
   const r = useLoad((s) => api.firm(Number(id), year, s), [id, String(year)]);
+  const yrs = useLoad((s) => api.firmYears(Number(id), s), [id]);
+  const years = yrs.state === 'ok' ? yrs.data.years : null;
   return (
     <div className="wrap">
       <header className="bill-head member-head">
@@ -278,11 +278,12 @@ export function FirmPage() {
           contributions they made to candidates, PACs and events honouring members of Congress.
         </p>
         <div className="filters" role="group" aria-label="Year">
-          {Array.from({ length: 6 }, (_, i) => THIS_YEAR - i).map((y) => (
+          {(years ? years.map((y) => y.year) : [year]).map((y) => (
             <button key={y} type="button" className="chip" aria-pressed={y === year} onClick={() => setParams({ year: String(y) }, { replace: true })}>
               {y}
             </button>
           ))}
+          {years && <span className="section-sub">Years with reports, of the last eight</span>}
         </div>
       </header>
       {r.state === 'loading' ? (
@@ -331,6 +332,37 @@ export function FirmPage() {
             </div>
           )}
           {r.data.payees.length === 25 && <p className="ledger-note">The 25 largest payees are shown.</p>}
+          {r.data.filers.length > 1 && (
+            <>
+              <h3 className="mini-head">Who in the firm gave</h3>
+              <div className="table-wrap">
+                <table className="ledger">
+                  <thead>
+                    <tr>
+                      <th>Filed by</th>
+                      <th className="n">Contributions</th>
+                      <th className="n">Sum</th>
+                      <th>Report</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {r.data.filers.map((f) => (
+                      <tr key={f.filer}>
+                        <td>{f.filer}</td>
+                        <td className="n">{f.count}</td>
+                        <td className="n">{money(f.total)}</td>
+                        <td>
+                          <a href={f.reportUrl} target="_blank" rel="noreferrer" aria-label={`${f.filer}’s report at lda.gov`}>
+                            lda.gov
+                          </a>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
         </section>
       )}
     </div>

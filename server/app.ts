@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
-import type { AskEvent, OrgProfile, StatusReport } from '../shared/types.ts';
+import type { AskEvent, BillDetail, OrgProfile, StatusReport } from '../shared/types.ts';
 import type { Corpus } from './corpus/db.ts';
 import type { Embedder } from './corpus/embed.ts';
 import { congressIn } from './corpus/resolve.ts';
@@ -21,7 +21,7 @@ import { compareVersions, sectionDiff, versionsReport } from './tools/policyDna.
 import { memberProfile } from './tools/memberProfile.ts';
 import { decisiveVotes } from './sources/votes.ts';
 import { rulesForLaw } from './sources/fedreg.ts';
-import { contributionsFor, orgProfile, searchClients, summariseOrg } from './sources/lda.ts';
+import { contributionsFor, contributionYears, orgProfile, searchClients, summariseOrg } from './sources/lda.ts';
 
 export interface AppConfig {
   corpus: Corpus;
@@ -225,6 +225,33 @@ export function createApp(cfg: AppConfig) {
       }
     };
 
+  // Statuses for the bills a visitor follows: the index for past Congresses, Congress.gov's latest action for the current one.
+  app.get('/api/bills/status', async (req, res, next) => {
+    const ids = String(req.query.ids ?? '')
+      .split(',')
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .slice(0, 50);
+    try {
+      const one = async (id: string) => {
+          const hit = parseBillId(id) ? cfg.corpus.byId(id) : null;
+          if (!hit) return { id, found: false as const };
+          let latestAction = hit.latestAction;
+          if (hit.congress >= 119) {
+            const fresh = await freshen({ ...hit, source: {} } as unknown as BillDetail, cfg.keys.congress);
+            latestAction = fresh.latestAction ?? latestAction;
+          }
+          return { id, found: true as const, citation: hit.citation, title: hit.title, status: hit.status, latestAction };
+      };
+      // Five at a time, so a long list stays polite to Congress.gov.
+      const out = [];
+      for (let i = 0; i < ids.length; i += 5) out.push(...(await Promise.all(ids.slice(i, i + 5).map(one))));
+      res.json({ bills: out });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   app.get(
     '/api/bills/:id',
     withBill(async (_req, res, bill) => {
@@ -276,9 +303,12 @@ export function createApp(cfg: AppConfig) {
       // Senate roll calls name senators by LIS id; link them to Bioguide ids where the index knows them.
       const lis = votes.filter((v) => v.chamber === 'Senate').flatMap((v) => v.members.map((m) => m.id));
       const map = cfg.corpus.bioguideByLis(Array.from(new Set(lis)));
+      const mapped = votes.map((v) => (v.chamber === 'Senate' ? { ...v, members: v.members.map((m) => ({ ...m, id: map.get(m.id) ?? m.id })) } : v));
+      // The House Clerk names members by surname only; the members table has their full names.
+      const names = cfg.corpus.namesByBioguide(Array.from(new Set(mapped.flatMap((v) => v.members.map((m) => m.id)))));
       res.json({
         billId: bill.id,
-        votes: votes.map((v) => (v.chamber === 'Senate' ? { ...v, members: v.members.map((m) => ({ ...m, id: map.get(m.id) ?? m.id })) } : v)),
+        votes: mapped.map((v) => ({ ...v, members: v.members.map((m) => ({ ...m, name: names.get(m.id) ?? m.name })) })),
       });
     }),
   );
@@ -292,6 +322,19 @@ export function createApp(cfg: AppConfig) {
       res.json({ billId: bill.id, rules: await rulesForLaw(bill.law) });
     }),
   );
+
+  app.get('/api/registrants/:id/years', async (req, res, next) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      fail(res, 400, 'bad_input', 'That is not a lobbying firm’s id.');
+      return;
+    }
+    try {
+      res.json({ years: await contributionYears(id, cfg.keys.lda) });
+    } catch (err) {
+      next(err);
+    }
+  });
 
   app.get('/api/registrants/:id/contributions', async (req, res, next) => {
     const id = Number(req.params.id);
@@ -356,6 +399,26 @@ export function createApp(cfg: AppConfig) {
         chamber: p.chamber,
         current: p.current === 1,
       })),
+    });
+  });
+
+  app.get('/api/members/:bioguide/sponsored', (req, res) => {
+    const id = String(req.params.bioguide);
+    if (!/^[A-Z]\d{6}$/.test(id) || !cfg.corpus.person(id)) {
+      fail(res, 404, 'not_found', 'PoliScope has no member with that id for the Congresses it covers.');
+      return;
+    }
+    const kind = ['bills', 'resolutions'].includes(String(req.query.kind)) ? (String(req.query.kind) as 'bills' | 'resolutions') : 'all';
+    const areaRaw = typeof req.query.area === 'string' ? req.query.area.slice(0, 80) : null;
+    const area = areaRaw === 'No policy area assigned' ? '' : areaRaw;
+    const page = Math.max(0, Math.min(200, Number(req.query.page) || 0));
+    const r = cfg.corpus.sponsoredPage(id, { kind, area, offset: page * 25, limit: 25 });
+    res.json({
+      total: r.total,
+      areas: r.areas,
+      page,
+      pageSize: 25,
+      bills: r.bills.map(({ rowid: _r, shortTitles: _s, subjects: _j, ...rest }) => ({ ...rest, summary: rest.summary.slice(0, 300) })),
     });
   });
 

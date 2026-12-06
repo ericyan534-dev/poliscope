@@ -128,6 +128,8 @@ export interface Ld203Summary {
   /** Contributions are separate payments, so this is a real sum. */
   total: number;
   payees: { payee: string; honorees: string[]; total: number; count: number; reportUrl: string }[];
+  /** Who in the firm made the contributions: the firm's own report and each lobbyist's. */
+  filers: { filer: string; isFirm: boolean; total: number; count: number; reportUrl: string }[];
   complete: boolean;
 }
 
@@ -186,6 +188,8 @@ export interface BillDetail extends BillSummary {
   committees: CommitteeActivity[];
   reports: CommitteeReport[];
   costEstimates: CostEstimate[];
+  /** Companion, identical and related bills as BILLSTATUS records them, with who identified the link. */
+  relatedBills: { id: string; congress: number; citation: string; title: string; relationships: string[]; latestAction: { date: string; text: string } }[];
   shortTitles: string[];
   subjects: string[];
   cosponsors: Cosponsor[];
@@ -256,6 +260,8 @@ export interface LobbyingClient {
   registrants: string[];
   /** lda.gov's registrant ids, in the same order as `registrants`. */
   registrantIds: (number | null)[];
+  /** The bill's titles that this client's filings use. */
+  titlesUsed: string[];
   /** Lobbyists named on the filings' activities that mention the bill; a covered position is a former government post. */
   lobbyists: { name: string; coveredPosition: string | null }[];
   filings: { uuid: string; year: number; period: string; filer: string; amount: number | null; url: string }[];
@@ -286,6 +292,10 @@ export interface InfluenceReport {
     /** False when lda.gov was too slow to send every page this time; the cache fills in on the next visit. */
     complete: boolean;
     clients: LobbyingClient[];
+    /** How the filings named the bill: which of its own titles their issue text uses. Counts are filings. */
+    titles: { title: string; filings: number }[];
+    /** Filings that give the number without any of the bill's titles, with samples of their wording. */
+    otherWording: { filings: number; samples: { text: string; filings: number }[] };
   };
   finance: { cycle: number; rows: FinanceRow[] };
 }

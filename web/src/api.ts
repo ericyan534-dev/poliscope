@@ -71,9 +71,20 @@ export const api = {
   members: (q: string, signal?: AbortSignal) => getJson<{ hits: MemberHit[] }>(`/api/members?q=${encodeURIComponent(q)}`, signal),
   member: (id: string, cycle: number | null, signal?: AbortSignal) =>
     getJson<MemberProfile>(`/api/members/${id}${cycle ? `?cycle=${cycle}` : ''}`, signal),
+  followed: (ids: string[], signal?: AbortSignal) =>
+    getJson<{
+      bills: ({ id: string; found: false } | { id: string; found: true; citation: string; title: string; status: string; latestAction: { date: string; text: string } | null })[];
+    }>(`/api/bills/status?ids=${ids.map(encodeURIComponent).join(',')}`, signal),
+  sponsored: (id: string, kind: 'all' | 'bills' | 'resolutions', area: string | null, page: number, signal?: AbortSignal) =>
+    getJson<{ total: number; page: number; pageSize: number; areas: { area: string; count: number }[]; bills: BillSummary[] }>(
+      `/api/members/${id}/sponsored?kind=${kind}&page=${page}${area !== null ? `&area=${encodeURIComponent(area)}` : ''}`,
+      signal,
+    ),
   orgs: (q: string, signal?: AbortSignal) => getJson<{ hits: OrgHit[] }>(`/api/orgs?q=${encodeURIComponent(q)}`, signal),
   org: (name: string, from: number, to: number, signal?: AbortSignal) =>
     getJson<OrgProfile>(`/api/orgs/profile?name=${encodeURIComponent(name)}&from=${from}&to=${to}`, signal),
+  firmYears: (id: number, signal?: AbortSignal) =>
+    getJson<{ years: { year: number; reports: number }[] }>(`/api/registrants/${id}/years`, signal),
   firm: (id: number, year: number, signal?: AbortSignal) =>
     getJson<Ld203Summary>(`/api/registrants/${id}/contributions?year=${year}`, signal),
   featured: (slug: string, signal?: AbortSignal) => getJson<FeaturedRun>(`/featured/${slug}.json`, signal),

@@ -2,7 +2,7 @@
 import type { BillDetail, FinanceRow, InfluenceReport, Member } from '../../shared/types.ts';
 import type { Corpus } from '../corpus/db.ts';
 import { financeFor } from '../sources/fec.ts';
-import { groupByClient, lobbyingFor } from '../sources/lda.ts';
+import { groupByClient, lobbyingFor, titlesNamed } from '../sources/lda.ts';
 
 export interface InfluenceKeys {
   ldaApiKey?: string;
@@ -53,10 +53,13 @@ async function buildInfluenceReport(corpus: Corpus, bill: BillDetail, keys: Infl
         filingCount: 0,
         complete: false,
         clients: [],
+        titles: [],
+        otherWording: { filings: 0, samples: [] },
       },
       finance: { cycle: finance.cycle, rows },
     };
   }
+  const named = titlesNamed(lobbying.filings, bill);
   return {
     billId: bill.id,
     lobbying: {
@@ -67,7 +70,9 @@ async function buildInfluenceReport(corpus: Corpus, bill: BillDetail, keys: Infl
       years: lobbying.years,
       filingCount: lobbying.filings.length,
       complete: lobbying.complete,
-      clients: groupByClient(lobbying.filings, bill),
+      clients: groupByClient(lobbying.filings, bill, named.byFiling),
+      titles: named.titles,
+      otherWording: named.other,
     },
     finance: { cycle: finance.cycle, rows },
   };

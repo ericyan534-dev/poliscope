@@ -310,6 +310,19 @@ export class Corpus {
     return out;
   }
 
+  namesByBioguide(ids: string[]): Map<string, string> {
+    const out = new Map<string, string>();
+    if (!this.hasTable('people') || ids.length === 0) return out;
+    for (let i = 0; i < ids.length; i += 500) {
+      const chunk = ids.slice(i, i + 500);
+      const rows = this.db
+        .prepare(`SELECT bioguide, name FROM people WHERE bioguide IN (${chunk.map(() => '?').join(',')})`)
+        .all(...chunk) as { bioguide: string; name: string }[];
+      for (const r of rows) out.set(r.bioguide, r.name);
+    }
+    return out;
+  }
+
   searchPeople(q: string, limit = 12): PersonRow[] {
     if (!this.hasTable('people')) return [];
     const state = stateCode(q);
@@ -349,6 +362,26 @@ export class Corpus {
       )
       .all(bioguide, limit) as BillRow[];
     return { count: counts.n, laws: counts.laws ?? 0, passed: counts.passed ?? 0, bills: rows.map(toBill) };
+  }
+
+  /** One page of a member's sponsored bills, filtered by kind and policy area, with counts by area. */
+  sponsoredPage(
+    bioguide: string,
+    opts: { kind: 'all' | 'bills' | 'resolutions'; area: string | null; offset: number; limit: number },
+  ): { total: number; areas: { area: string; count: number }[]; bills: IndexedBill[] } {
+    const RES = "type IN ('hres', 'sres', 'hconres', 'sconres')";
+    const kindSql = opts.kind === 'bills' ? `AND NOT ${RES}` : opts.kind === 'resolutions' ? `AND ${RES}` : '';
+    const base = `FROM bills WHERE json_extract(sponsor, '$.bioguideId') = ? ${kindSql}`;
+    const areas = this.db
+      .prepare(`SELECT policy_area AS area, count(*) AS count ${base} GROUP BY policy_area ORDER BY count DESC`)
+      .all(bioguide) as { area: string; count: number }[];
+    const areaSql = opts.area !== null ? 'AND policy_area = ?' : '';
+    const args = opts.area !== null ? [bioguide, opts.area] : [bioguide];
+    const total = (this.db.prepare(`SELECT count(*) AS n ${base} ${areaSql}`).get(...args) as { n: number }).n;
+    const rows = this.db
+      .prepare(`SELECT * ${base} ${areaSql} ORDER BY status_rank DESC, ${RES}, latest_action_date DESC LIMIT ? OFFSET ?`)
+      .all(...args, opts.limit, opts.offset) as BillRow[];
+    return { total, areas: areas.map((a) => ({ area: a.area || 'No policy area assigned', count: a.count })), bills: rows.map(toBill) };
   }
 
   /** Committees and PACs that gave directly to a candidate's campaign committee in one cycle (FEC 24K). */

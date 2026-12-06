@@ -40,6 +40,8 @@ const ARRAY_PATHS = new Set([
   'billStatus.bill.committees.item.activities.item',
   'billStatus.bill.committeeReports.committeeReport',
   'billStatus.bill.cboCostEstimates.item',
+  'billStatus.bill.relatedBills.item',
+  'billStatus.bill.relatedBills.item.relationshipDetails.item',
 ]);
 
 const parser = new XMLParser({
@@ -254,6 +256,23 @@ export function parseBillStatus(xml: string): ParsedBill {
     .filter((e) => /^https:\/\/www\.cbo\.gov\//.test(e.url))
     .sort((x, y) => x.date.localeCompare(y.date));
 
+  const relatedBills = arr(obj(bill.relatedBills).item)
+    .map((r) => {
+      const type = str(r.type).toLowerCase() as BillType;
+      const congress = Number(str(r.congress));
+      const number = Number(str(r.number));
+      const la = obj(r.latestAction);
+      return {
+        id: `${congress}-${type}-${number}`,
+        congress,
+        citation: citationFor(type, number),
+        title: str(r.title),
+        relationships: Array.from(new Set(arr(obj(r.relationshipDetails).item).map((d) => str(d.type)).filter(Boolean))),
+        latestAction: { date: str(la.actionDate), text: str(la.text) },
+      };
+    })
+    .filter((r) => r.congress > 0 && isBillType(r.id.split('-')[1] ?? ''));
+
   const latest = obj(bill.latestAction);
   const latestAction = str(latest.actionDate)
     ? { date: str(latest.actionDate), text: str(latest.text) }
@@ -271,6 +290,7 @@ export function parseBillStatus(xml: string): ParsedBill {
     committees,
     reports,
     costEstimates,
+    relatedBills,
     sponsor,
     cosponsorCount: cosponsors.length,
     cosponsors,

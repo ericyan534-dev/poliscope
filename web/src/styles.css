@@ -2125,6 +2125,110 @@ table.ledger {
 .hbar.lobby {
   background: var(--lobby);
 }
+.party-table .bar-col {
+  width: 34%;
+}
+.party-table .party-bar {
+  display: flex;
+}
+.party-table th[scope='row'] {
+  font-size: var(--t-14);
+  color: var(--ink);
+  border-bottom: 1px solid var(--rule);
+  font-weight: 700;
+}
+.party-table .total-row th,
+.party-table .total-row td {
+  border-top: 2px solid var(--ink);
+  font-weight: 800;
+}
+.member-votes-wrap {
+  max-height: 520px;
+  overflow-y: auto;
+  margin-top: 8px;
+}
+.member-votes-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+}
+.member-votes-table .sort {
+  appearance: none;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  padding: 0;
+  min-height: 44px;
+  cursor: pointer;
+}
+.member-votes-table .cast {
+  font-weight: 800;
+}
+.member-votes-table .cast[data-cast='Nay'] {
+  color: var(--pres-ink);
+}
+.member-votes-table .cast[data-cast='Not Voting'],
+.member-votes-table .cast[data-cast='Present'] {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.titles-note {
+  background: #fff4e5;
+  border-left: 6px solid var(--lobby);
+  border-radius: var(--r);
+  padding: 14px 16px;
+  margin: 0 0 14px;
+  max-width: 760px;
+}
+.titles-note p {
+  margin: 0 0 8px;
+}
+.titles-note ul {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.titles-note li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid #f1d3a6;
+  padding-bottom: 6px;
+}
+.titles-note .t {
+  display: grid;
+  font-weight: 700;
+}
+.titles-note .n {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.titles-note .sub {
+  font-size: var(--t-13);
+  color: var(--ink-2);
+  font-weight: 400;
+}
+.area-pick {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0 4px;
+  font-weight: 700;
+  font-size: var(--t-14);
+  max-width: 28rem;
+}
+.area-pick select {
+  min-height: 44px;
+  font: inherit;
+  font-weight: 400;
+  border: 1.5px solid var(--rule);
+  border-radius: var(--r);
+  padding: 0 10px;
+  background: var(--surface);
+}
 .issue-bars {
   list-style: none;
   margin: 0;

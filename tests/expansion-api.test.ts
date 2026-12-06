@@ -41,6 +41,8 @@ describe('votes', () => {
     expect(senate.overall).toMatchObject({ yea: 64, nay: 33 });
     expect(senate.members.filter((m) => /^[A-Z]\d{6}$/.test(m.id)).length).toBeGreaterThan(90);
     expect(votes[2]!.overall).toMatchObject({ yea: 243, nay: 187 });
+    // House members carry full names from the members table, in place of the Clerk's surname.
+    expect(votes[0]!.members.find((m) => m.id === 'K000391')?.name).toBe('Raja Krishnamoorthi');
   });
 });
 
@@ -67,6 +69,13 @@ describe('lobbying firms and organisations', () => {
     expect(s.contributions).toBe(2724);
     expect(s.payees[0]!.total).toBeGreaterThanOrEqual(s.payees[1]!.total);
     expect(s.complete).toBe(true);
+  });
+
+  it('lists the years in which a firm filed LD-203 reports', async () => {
+    const { contributionYears } = await import('../server/sources/lda.ts');
+    const years = await contributionYears(32098, undefined, new Date('2026-12-06T12:00:00Z'));
+    expect(years[0]).toEqual({ year: 2026, reports: 51 });
+    expect(years.map((y) => y.year)).toEqual([2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019]);
   });
 
   it('rejects a year before LD-203 existed', async () => {
@@ -120,8 +129,31 @@ describe('members', () => {
     expect(m.money.gifts[0]!.total).toBeGreaterThanOrEqual(m.money.gifts.at(-1)!.total);
   });
 
+  it('pages a member’s sponsored bills by kind and policy area', async () => {
+    const all = (await request(app()).get('/api/members/K000391/sponsored')).body;
+    expect(all.total).toBeGreaterThan(0);
+    expect(all.areas.reduce((n: number, a: { count: number }) => n + a.count, 0)).toBe(all.total);
+    const area = all.areas[0].area as string;
+    const one = (await request(app()).get(`/api/members/K000391/sponsored?area=${encodeURIComponent(area)}`)).body;
+    expect(one.total).toBe(all.areas[0].count);
+    expect(one.bills.every((b: { policyArea: string }) => b.policyArea === area || area === 'No policy area assigned')).toBe(true);
+    const bills = (await request(app()).get('/api/members/K000391/sponsored?kind=bills')).body;
+    expect(bills.bills.every((b: { type: string }) => !['hres', 'sres', 'hconres', 'sconres'].includes(b.type))).toBe(true);
+    expect((await request(app()).get('/api/members/Z999999/sponsored')).status).toBe(404);
+  });
+
   it('answers 404 for an unknown or malformed id', async () => {
     expect((await request(app()).get('/api/members/Z999999')).status).toBe(404);
     expect((await request(app()).get('/api/members/robert')).status).toBe(404);
+  });
+});
+
+describe('followed bills', () => {
+  it('returns each followed bill’s status from the index, and marks ids it does not hold', async () => {
+    const res = await request(app()).get('/api/bills/status?ids=117-hr-5376,118-hr-7521,999-hr-1');
+    expect(res.status).toBe(200);
+    expect(res.body.bills[0]).toMatchObject({ id: '117-hr-5376', found: true, status: 'Became law' });
+    expect(res.body.bills[1]).toMatchObject({ id: '118-hr-7521', found: true });
+    expect(res.body.bills[2]).toEqual({ id: '999-hr-1', found: false });
   });
 });

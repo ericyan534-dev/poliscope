@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import type { MemberProfile } from '../../../shared/types.ts';
+import type { BillSummary, MemberProfile } from '../../../shared/types.ts';
 import { STATES } from '../../../shared/states.ts';
 import { api } from '../api.ts';
 import { Failure, Loading, useLoad } from '../components/Load.tsx';
@@ -81,10 +81,24 @@ export function MemberPage() {
   );
 }
 
+type Kind = 'all' | 'bills' | 'resolutions';
+const KINDS: { id: Kind; label: string }[] = [
+  { id: 'all', label: 'Everything' },
+  { id: 'bills', label: 'Bills' },
+  { id: 'resolutions', label: 'Resolutions' },
+];
+
 function Sponsored({ p }: { p: MemberProfile }) {
-  const [all, setAll] = useState(false);
+  const [kind, setKind] = useState<Kind>('all');
+  const [area, setArea] = useState<string | null>(null);
+  const [pages, setPages] = useState(1);
+  const first = useLoad((sig) => api.sponsored(p.bioguide, kind, area, 0, sig), [p.bioguide, kind, area ?? '']);
   const s = p.sponsored;
-  const shown = all ? s.bills : s.bills.slice(0, 8);
+  const choose = (k: Kind, a: string | null) => {
+    setKind(k);
+    setArea(a);
+    setPages(1);
+  };
   return (
     <section className="panel" aria-labelledby="sponsored-title">
       <h2 id="sponsored-title">Bills {p.name.split(' ').at(-1)} sponsored</h2>
@@ -94,29 +108,84 @@ function Sponsored({ p }: { p: MemberProfile }) {
         <>
           <p className="change-sentence">
             {s.count} bills and resolutions since the 113th Congress; {s.passed} passed at least one chamber and {s.laws}{' '}
-            became law. Those furthest along come first.
+            became law.
           </p>
-          <ul className="bill-list">
-            {shown.map((b) => (
-              <li key={b.id}>
-                <Link to={`/bill/${b.id}`} className="recent-card">
-                  <span className="cit">
-                    {b.citation} · {ordinal(b.congress)} Congress
-                  </span>
-                  <span className="title">{b.title}</span>
-                  <span className="meta">{b.status}</span>
-                </Link>
-              </li>
+          <div className="filters" role="group" aria-label="Kind of measure">
+            {KINDS.map((k) => (
+              <button key={k.id} type="button" className="chip" aria-pressed={kind === k.id} onClick={() => choose(k.id, null)}>
+                {k.label}
+              </button>
             ))}
-          </ul>
-          {s.bills.length > 8 && (
-            <button type="button" className="chip show-all" onClick={() => setAll((v) => !v)}>
-              {all ? 'Show the first eight' : `Show ${s.bills.length} of the ${s.count}`}
-            </button>
+          </div>
+          {first.state === 'ok' && first.data.areas.length > 1 && (
+            <label className="area-pick">
+              Policy area
+              <select value={area ?? ''} onChange={(e) => choose(kind, e.target.value || null)}>
+                <option value="">All areas ({first.data.areas.reduce((n, a) => n + a.count, 0)})</option>
+                {first.data.areas.map((a) => (
+                  <option key={a.area} value={a.area}>
+                    {a.area} ({a.count})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {first.state === 'loading' ? (
+            <Loading what="Reading the member’s bills…" />
+          ) : first.state === 'error' ? (
+            <Failure message={first.message} />
+          ) : (
+            <>
+              <p className="section-sub" aria-live="polite">
+                {first.data.total} {first.data.total === 1 ? 'measure' : 'measures'}
+                {area ? ` in ${area}` : ''}, those furthest along first.
+              </p>
+              <ul className="bill-list">
+                {first.data.bills.map((b) => (
+                  <BillCard key={b.id} b={b} />
+                ))}
+                {Array.from({ length: pages - 1 }, (_, i) => (
+                  <MorePage key={i + 1} id={p.bioguide} kind={kind} area={area} page={i + 1} />
+                ))}
+              </ul>
+              {pages * first.data.pageSize < first.data.total && (
+                <button type="button" className="chip show-all" onClick={() => setPages((n) => n + 1)}>
+                  Show the next {Math.min(first.data.pageSize, first.data.total - pages * first.data.pageSize)} of{' '}
+                  {first.data.total}
+                </button>
+              )}
+            </>
           )}
         </>
       )}
     </section>
+  );
+}
+
+function BillCard({ b }: { b: BillSummary }) {
+  return (
+    <li>
+      <Link to={`/bill/${b.id}`} className="recent-card">
+        <span className="cit">
+          {b.citation} · {ordinal(b.congress)} Congress{b.policyArea ? ` · ${b.policyArea}` : ''}
+        </span>
+        <span className="title">{b.title}</span>
+        <span className="meta">{b.status}</span>
+      </Link>
+    </li>
+  );
+}
+
+function MorePage({ id, kind, area, page }: { id: string; kind: Kind; area: string | null; page: number }) {
+  const r = useLoad((sig) => api.sponsored(id, kind, area, page, sig), [id, kind, area ?? '', String(page)]);
+  if (r.state === 'loading') return <li className="section-sub">Loading more…</li>;
+  if (r.state === 'error') return <li className="section-sub">{r.message}</li>;
+  return (
+    <>
+      {r.data.bills.map((b) => (
+        <BillCard key={b.id} b={b} />
+      ))}
+    </>
   );
 }
 
