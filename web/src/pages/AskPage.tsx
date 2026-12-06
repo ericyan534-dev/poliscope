@@ -1,10 +1,18 @@
-import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Thread } from '../components/Thread.tsx';
 import { FEATURED } from '../lib/featured.ts';
 
 export function AskPage() {
   const [params] = useSearchParams();
-  const q = (params.get('q') ?? '').slice(0, 500);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const fromState = (location.state as { q?: string } | null)?.q;
+  // An older link may still carry ?q=; the question moves into page state and leaves the address at once.
+  const q = (fromState ?? params.get('q') ?? '').slice(0, 500);
+  useEffect(() => {
+    if (params.has('q')) navigate('/ask', { replace: true, state: { q } });
+  }, [params, navigate, q]);
   return (
     <div className="wrap">
       {!q && (

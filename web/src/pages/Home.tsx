@@ -64,7 +64,8 @@ export function Home() {
           hint="A number, a name or a topic all work."
           placeholder="What did the Senate change in the Inflation Reduction Act?"
           busy={false}
-          onAsk={(q) => navigate(`/ask?q=${encodeURIComponent(q)}`)}
+          // The question travels in page state, never in the address, so no page-view count can carry it.
+          onAsk={(q) => navigate('/ask', { state: { q } })}
         />
       </section>
 

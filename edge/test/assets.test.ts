@@ -22,11 +22,11 @@ const get = (path: string) =>
   worker.fetch(new Request(`https://edge.test${path}`) as Parameters<typeof worker.fetch>[0], { ...(env as unknown as Env), ASSETS });
 
 describe("static files and app routes", () => {
-  it("sends an app route to the page, as UTF-8 HTML that the CDN must not rewrite", async () => {
+  it("sends an app route to the page, as UTF-8 HTML the CDN may add its analytics beacon to", async () => {
     const r = await get("/bill/117-hr-5376/votes");
     expect(r.status).toBe(200);
     expect(r.headers.get("content-type")).toBe("text/html; charset=utf-8");
-    expect(r.headers.get("cache-control")).toContain("no-transform");
+    expect(r.headers.get("cache-control")).not.toContain("no-transform");
   });
 
   it("answers 404 for a missing file, never the page", async () => {

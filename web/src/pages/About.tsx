@@ -45,7 +45,7 @@ export function About() {
     <div className="wrap about">
       <h1>How PoliScope answers a question</h1>
       <p className="lede">
-        PoliScope began at HackHarvard in Boston in October 2025. It answers questions about federal bills of the 117th
+        PoliScope began at HackHarvard in Boston in October 2025. It answers questions about federal bills of the 108th
         to 119th Congress from the public record, and every sentence links to the document behind it.
       </p>
       <ol className="steps-list">
@@ -63,6 +63,19 @@ export function About() {
           </li>
         ))}
       </ol>
+      <section className="kept" aria-labelledby="kept-title">
+        <h2 id="kept-title">What is kept</h2>
+        <p>
+          Questions and street addresses go to PoliScope’s server, are answered, and are kept nowhere; an address goes on
+          to the US Census Bureau’s geocoder to find its district. The bills you open and follow are listed in this
+          browser only.
+        </p>
+        <p>
+          Page visits are counted with Cloudflare Web Analytics, without cookies: the page’s address, the page that led
+          there, how long it took to load, the browser and the country. Questions and addresses never appear in a
+          page’s address, so they are never part of that count.
+        </p>
+      </section>
       <p>
         The source code is on <a href="https://github.com/ericyan534-dev/poliscope">GitHub</a>. <Link to="/">Ask a question</Link>.
       </p>

@@ -201,11 +201,9 @@ async function assets(request: Request, env: Env, url: URL): Promise<Response> {
   }
   const type = res.headers.get("content-type") ?? "";
   if (!type.startsWith("text/html")) return res;
-  // HTML is UTF-8, and no-transform keeps the CDN from injecting scripts the page's policy would block.
+  // HTML is UTF-8. The CDN may add its Web Analytics beacon, which the page's policy allows by name.
   const out = new Response(res.body, res);
   out.headers.set("content-type", "text/html; charset=utf-8");
-  const cache = out.headers.get("cache-control") ?? "public, max-age=0, must-revalidate";
-  if (!/no-transform/.test(cache)) out.headers.set("cache-control", `${cache}, no-transform`);
   return out;
 }
 
