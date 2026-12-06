@@ -253,10 +253,34 @@ export function createApp(cfg: AppConfig) {
     }
   });
 
+  // The first screen of a bill page, from the index alone, so it shows at once even when GovInfo is slow.
+  app.get('/api/bills/:id/brief', (req, res) => {
+    const id = String(req.params.id);
+    const hit = parseBillId(id) ? cfg.corpus.byId(id) : null;
+    if (!hit) {
+      fail(res, 404, 'not_found', 'That bill is outside PoliScope’s index.');
+      return;
+    }
+    const { rowid: _r, subjects: _s, summary, ...rest } = hit;
+    res.json({ ...rest, summary: summary.split('\n').slice(0, 3).join('\n') });
+  });
+
+  // A bill's record without its longest lists: the summary's opening paragraphs, and no amendment list (the
+  // comparisons use it on the server). The full summary loads on request.
   app.get(
     '/api/bills/:id',
     withBill(async (_req, res, bill) => {
-      res.json(bill);
+      const paras = bill.summary ? bill.summary.split('\n') : [];
+      const { amendments, ...rest } = bill;
+      storeFor(res, bill.congress < 119 ? 30 * DAY_S : 6 * 3600);
+      res.json({ ...rest, amendments: [], amendmentCount: amendments.length, summary: paras.slice(0, 6).join('\n'), summaryParagraphs: paras.length });
+    }),
+  );
+  app.get(
+    '/api/bills/:id/summary',
+    withBill(async (_req, res, bill) => {
+      storeFor(res, bill.congress < 119 ? 30 * DAY_S : 6 * 3600);
+      res.json({ billId: bill.id, summary: bill.summary });
     }),
   );
   app.get(

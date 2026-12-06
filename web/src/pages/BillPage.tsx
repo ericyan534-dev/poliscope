@@ -42,13 +42,7 @@ export function BillPage() {
     document.querySelector('.tabs')?.scrollIntoView({ block: 'start' });
   }, [loaded, tab]);
 
-  if (bill.state === 'loading') {
-    return (
-      <div className="wrap" style={{ paddingTop: 32 }}>
-        <Loading what="Reading the bill’s status file on GovInfo…" />
-      </div>
-    );
-  }
+  if (bill.state === 'loading') return <BriefHead id={id} />;
   if (bill.state === 'error') {
     return (
       <div className="wrap empty">
@@ -118,6 +112,43 @@ export function BillPage() {
         )}
       </div>
       <Thread key={b.id} billId={b.id} billCitation={b.citation} billStatus={b.status} />
+    </div>
+  );
+}
+
+/** While the full record loads from GovInfo, the bill's heading and status show at once from PoliScope's index. */
+function BriefHead({ id }: { id: string }) {
+  const b = useLoad((s) => api.brief(id, s), [id]);
+  return (
+    <div className="wrap">
+      {b.state === 'ok' && (
+        <header className="bill-head">
+          <p className="cit">
+            {b.data.citation} · {ordinal(b.data.congress)} Congress
+          </p>
+          <h1>{b.data.title}</h1>
+          <p className="bluebook">
+            {b.data.citation}, {ordinal(b.data.congress)} Cong. ({b.data.introduced.slice(0, 4)})
+            {b.data.law ? `, enacted as Pub. L. No. ${b.data.law}` : ''}.
+          </p>
+          <ul className="bill-meta">
+            <li>
+              Sponsor <strong className="nowrap">{memberLine(b.data.sponsor)}</strong>
+            </li>
+            <li>
+              Status <strong>{b.data.status}</strong>
+            </li>
+            {b.data.latestAction && (
+              <li>
+                Latest action <strong>{longDate(b.data.latestAction.date)}</strong>
+              </li>
+            )}
+          </ul>
+        </header>
+      )}
+      <div style={{ paddingTop: b.state === 'ok' ? 8 : 32 }}>
+        <Loading what="Reading the bill’s full record on GovInfo: its route, texts, votes and actions…" />
+      </div>
     </div>
   );
 }
@@ -305,7 +336,12 @@ function StationEvidence({ bill, st }: { bill: BillDetail; st: Station }) {
 function Record({ bill: b }: { bill: BillDetail }) {
   const [all, setAll] = useState(false);
   const [fullSummary, setFullSummary] = useState(false);
-  const paras = b.summary ? b.summary.split('\n') : [];
+  // The page's copy holds the summary's opening; the rest loads when the reader asks for it.
+  const full = useLoad((s) => (fullSummary ? api.summary(b.id, s) : Promise.resolve(null)), [b.id, String(fullSummary)]);
+  const fullText = full.state === 'ok' && full.data ? full.data.summary : null;
+  const text = fullText ?? b.summary ?? '';
+  const paras = text ? text.split('\n') : [];
+  const total = b.summaryParagraphs ?? paras.length;
   const shownParas = fullSummary ? paras : paras.slice(0, 5);
   const actions = [...b.actions].reverse();
   const shown = all ? actions : actions.slice(0, 8);
@@ -329,9 +365,11 @@ function Record({ bill: b }: { bill: BillDetail }) {
             <p>The Congressional Research Service has yet to publish a summary of this bill.</p>
           )}
         </div>
-        {paras.length > 5 && (
+        {fullSummary && full.state === 'loading' && <p className="section-sub">Loading the full summary…</p>}
+        {fullSummary && full.state === 'error' && <Failure message={full.message} onRetry={full.retry} />}
+        {total > 5 && (
           <button className="chip show-all" type="button" aria-expanded={fullSummary} onClick={() => setFullSummary((v) => !v)}>
-            {fullSummary ? 'Show the opening only' : `Read the full summary (${paras.length} paragraphs)`}
+            {fullSummary ? 'Show the opening only' : `Read the full summary (${num(total)} paragraphs)`}
           </button>
         )}
         <div className="link-row">

@@ -125,6 +125,8 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
 export const api = {
   status: (signal?: AbortSignal) => getJson<StatusReport>('/api/status', signal),
   bill: (id: string, signal?: AbortSignal) => getJson<BillDetail>(`/api/bills/${id}`, signal),
+  brief: (id: string, signal?: AbortSignal) => getJson<BillSummary>(`/api/bills/${id}/brief`, signal),
+  summary: (id: string, signal?: AbortSignal) => getJson<{ billId: string; summary: string }>(`/api/bills/${id}/summary`, signal),
   versions: (id: string, signal?: AbortSignal) => getJson<VersionsReport>(`/api/bills/${id}/versions`, signal),
   compare: (id: string, from: string, to: string, signal?: AbortSignal) =>
     getJson<VersionChange>(`/api/bills/${id}/compare?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, signal),

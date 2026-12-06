@@ -159,3 +159,19 @@ describe('followed bills', () => {
     expect(res.body.bills[2]).toEqual({ id: '999-hr-1', found: false });
   });
 });
+
+describe('a large bill’s page', () => {
+  it('serves a brief from the index and a record without its longest lists', async () => {
+    const brief = await request(app()).get('/api/bills/117-hr-5376/brief');
+    expect(brief.body).toMatchObject({ id: '117-hr-5376', citation: 'H.R. 5376', status: 'Became law' });
+    const rec = await request(app()).get('/api/bills/117-hr-5376');
+    expect(rec.body.amendments).toEqual([]);
+    expect(rec.body.amendmentCount).toBeGreaterThan(0);
+    expect(rec.body.summary.split('\n').length).toBeLessThanOrEqual(6);
+    expect(rec.body.summaryParagraphs).toBeGreaterThan(6);
+    expect(rec.headers['x-store-ttl']).toBe(String(30 * 24 * 3600));
+    const full = await request(app()).get('/api/bills/117-hr-5376/summary');
+    expect(full.body.summary.split('\n').length).toBe(rec.body.summaryParagraphs);
+    expect((await request(app()).get('/api/bills/99-hr-1/brief')).status).toBe(404);
+  });
+});
