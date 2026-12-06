@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import type { Ld203Summary, OrgProfile } from '../../../shared/types.ts';
 import { api } from '../api.ts';
@@ -276,6 +277,9 @@ export function FirmPage() {
   const year = Math.min(THIS_YEAR, Math.max(2008, Number(params.get('year')) || THIS_YEAR - 1));
   const r = useLoad((s) => api.firm(Number(id), year, s), [id, String(year)]);
   const yrs = useLoad((s) => api.firmYears(Number(id), s), [id]);
+  // Ten first in each list, so the page stays a few swipes long; the rest one tap away.
+  const [allPayees, setAllPayees] = useState(false);
+  const [allFilers, setAllFilers] = useState(false);
   const years = yrs.state === 'ok' ? yrs.data.years : null;
   return (
     <div className="wrap">
@@ -331,11 +335,11 @@ export function FirmPage() {
                     <th>Paid to</th>
                     <th>Honoree the filing names</th>
                     <th className="n">Contributions</th>
-                    <th className="n">Sum</th>
+                    <th className="n">Amount reported</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {r.data.payees.map((p) => (
+                  {(allPayees ? r.data.payees : r.data.payees.slice(0, 10)).map((p) => (
                     <tr key={p.payee}>
                       <td>
                         <a href={p.reportUrl} target="_blank" rel="noreferrer" aria-label={`A report listing ${p.payee} at lda.gov`}>
@@ -358,7 +362,12 @@ export function FirmPage() {
               </table>
             </div>
           )}
-          {r.data.payees.length === 25 && <p className="ledger-note">The 25 largest payees are shown.</p>}
+          {r.data.payees.length > 10 && (
+            <button type="button" className="chip show-all" onClick={() => setAllPayees((v) => !v)}>
+              {allPayees ? 'Show the first ten' : `Show all ${r.data.payees.length} payees`}
+            </button>
+          )}
+          {r.data.payees.length === 25 && allPayees && <p className="ledger-note">The 25 largest payees are shown.</p>}
           <div className="link-row">
             <a href={`data:text/csv;charset=utf-8,${encodeURIComponent(firmCsv(r.data))}`} download={`ld203-${id}-${year}.csv`}>
               Download these payees (CSV)
@@ -373,12 +382,12 @@ export function FirmPage() {
                     <tr>
                       <th>Filed by</th>
                       <th className="n">Contributions</th>
-                      <th className="n">Sum</th>
+                      <th className="n">Amount reported</th>
                       <th>Report</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {r.data.filers.map((f) => (
+                    {(allFilers ? r.data.filers : r.data.filers.slice(0, 10)).map((f) => (
                       <tr key={f.filer}>
                         <td>{f.filer}</td>
                         <td className="n">{num(f.count)}</td>
@@ -393,6 +402,11 @@ export function FirmPage() {
                   </tbody>
                 </table>
               </div>
+              {r.data.filers.length > 10 && (
+                <button type="button" className="chip show-all" onClick={() => setAllFilers((v) => !v)}>
+                  {allFilers ? 'Show the first ten' : `Show all ${r.data.filers.length} filers`}
+                </button>
+              )}
             </>
           )}
         </section>

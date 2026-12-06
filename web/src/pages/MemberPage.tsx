@@ -496,7 +496,7 @@ function Money({ p, onCycle }: { p: MemberProfile; onCycle: (c: number) => void 
                   <tr>
                     <th>Committee</th>
                     <th className="n">Contributions</th>
-                    <th className="n">Sum</th>
+                    <th className="n">Amount reported</th>
                     <th className="bar-col" aria-hidden="true" />
                   </tr>
                 </thead>
