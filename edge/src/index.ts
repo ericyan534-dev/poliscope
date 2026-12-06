@@ -151,7 +151,7 @@ async function guarded(request: Request, env: Env, url: URL): Promise<Response> 
   }
 
   // 7. A complete answer stored earlier is served at once.
-  const storeKey = method === "GET" && env.STORE ? `v1:${url.pathname}${url.search}` : null;
+  const storeKey = method === "GET" && env.STORE ? `v2:${url.pathname}${url.search}` : null;
   if (storeKey) {
     const kept = await env.STORE!.get(storeKey).catch(() => null);
     if (kept !== null) {
