@@ -1,9 +1,9 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import type { OrgProfile } from '../../../shared/types.ts';
+import type { Ld203Summary, OrgProfile } from '../../../shared/types.ts';
 import { api } from '../api.ts';
 import { FindForm } from '../components/FindForm.tsx';
 import { Failure, Loading, useLoad } from '../components/Load.tsx';
-import { money } from '../lib/format.ts';
+import { money, num } from '../lib/format.ts';
 
 const THIS_YEAR = new Date().getFullYear();
 
@@ -88,10 +88,12 @@ function spans(from: number, to: number): [number, number][] {
 export function OrgPage() {
   const [params, setParams] = useSearchParams();
   const name = params.get('name') ?? '';
+  const fromBill = params.get('bill');
   const to = Math.min(THIS_YEAR, Number(params.get('to')) || THIS_YEAR);
   const from = Math.max(1999, Number(params.get('from')) || to - 3);
   const r = useLoad((s) => api.org(name, from, to, s), [name, String(from), String(to)]);
-  const setSpan = (f: number, t: number) => setParams({ name, from: String(f), to: String(t) }, { replace: true });
+  const setSpan = (f: number, t: number) =>
+    setParams({ name, from: String(f), to: String(t), ...(fromBill ? { bill: fromBill } : {}) }, { replace: true });
   return (
     <div className="wrap">
       <header className="bill-head member-head">
@@ -102,6 +104,13 @@ export function OrgPage() {
           Lobbying client
         </p>
         <h1>{r.state === 'ok' ? r.data.name : name}</h1>
+        {fromBill && citationOf(fromBill) && (
+          <p>
+            <Link to={`/bill/${fromBill}/money`} className="strong-link back-link">
+              Back to {citationOf(fromBill)} and who lobbied on it
+            </Link>
+          </p>
+        )}
         <label className="area-pick">
           Years
           <select value={`${from}-${to}`} onChange={(e) => setSpan(...(e.target.value.split('-').map(Number) as [number, number]))}>
@@ -156,7 +165,7 @@ function OrgBody({ p }: { p: OrgProfile }) {
                     <Link to={`/bill/${b.id}/money`}>{b.citation ?? b.id}</Link>
                     {b.title && <span className="title-line">{b.title}</span>}
                     <span className="sub">
-                      Named in {b.filings} {b.filings === 1 ? 'activity' : 'activities'}, {b.years.join(', ')}
+                      Named in {num(b.filings)} {b.filings === 1 ? 'activity' : 'activities'}, {b.years.join(', ')}
                       {b.matched === false ? '. The reports give the number without its title, so check the match' : ''}
                     </span>
                   </li>
@@ -174,14 +183,14 @@ function OrgBody({ p }: { p: OrgProfile }) {
                   <tr>
                     <th>Year</th>
                     <th className="n">Reports</th>
-                    <th className="n">Sum as filed</th>
+                    <th className="n">Amount reported</th>
                   </tr>
                 </thead>
                 <tbody>
                   {p.byYear.map((y) => (
                     <tr key={y.year}>
                       <td>{y.year}</td>
-                      <td className="n">{y.filings}</td>
+                      <td className="n">{num(y.filings)}</td>
                       <td className="n">{money(y.total)}</td>
                     </tr>
                   ))}
@@ -193,18 +202,6 @@ function OrgBody({ p }: { p: OrgProfile }) {
               overlap within a year.
             </p>
           </section>
-          <section className="panel" aria-labelledby="issues-title">
-            <h2 id="issues-title">Issues</h2>
-            <ul className="issue-bars">
-              {p.issues.map((i) => (
-                <li key={i.issue}>
-                  <span>{i.issue}</span>
-                  <span className="hbar lobby" style={{ width: `${Math.max(4, (i.count / maxIssue) * 100)}%` }} aria-hidden="true" />
-                  <span className="n">{i.count}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
           <section className="panel" aria-labelledby="firms-title">
             <h2 id="firms-title">Who filed</h2>
             <ul className="plain-list">
@@ -212,8 +209,20 @@ function OrgBody({ p }: { p: OrgProfile }) {
                 <li key={r.name}>
                   {r.name}
                   <span className="sub">
-                    {r.filings} {r.filings === 1 ? 'report' : 'reports'}
+                    {num(r.filings)} {r.filings === 1 ? 'report' : 'reports'}
                   </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="panel" aria-labelledby="issues-title">
+            <h2 id="issues-title">Issues</h2>
+            <ul className="issue-bars">
+              {p.issues.map((i) => (
+                <li key={i.issue}>
+                  <span>{i.issue}</span>
+                  <span className="hbar lobby" style={{ width: `${Math.max(4, (i.count / maxIssue) * 100)}%` }} aria-hidden="true" />
+                  <span className="n">{num(i.count)}</span>
                 </li>
               ))}
             </ul>
@@ -299,8 +308,9 @@ export function FirmPage() {
         <section className="panel" aria-labelledby="payees-title">
           <h2 id="payees-title">Who they gave to in {year}</h2>
           <p className="change-sentence">
-            {r.data.reports} reports for {year}; {r.data.reportsWithContributions} list contributions, {r.data.contributions}{' '}
-            in all, totalling {money(r.data.total)}.
+            {r.data.reportsWithContributions === 0
+              ? `None of the firm’s ${num(r.data.reports)} reports for ${year} lists a contribution.`
+              : `${num(r.data.reportsWithContributions)} of ${num(r.data.reports)} reports for ${year} list contributions. Together they list ${num(r.data.contributions)} contributions totalling ${money(r.data.total)}.`}
             {r.data.complete ? '' : ' The database was slow, so this covers the reports it returned in time.'}
           </p>
           {r.data.payees.length > 0 && (
@@ -309,7 +319,7 @@ export function FirmPage() {
                 <thead>
                   <tr>
                     <th>Paid to</th>
-                    <th>In honour of</th>
+                    <th>Honoree the filing names</th>
                     <th className="n">Contributions</th>
                     <th className="n">Sum</th>
                   </tr>
@@ -322,8 +332,15 @@ export function FirmPage() {
                           {p.payee}
                         </a>
                       </td>
-                      <td>{p.honorees.join('; ') || <span className="sub">None named</span>}</td>
-                      <td className="n">{p.count}</td>
+                      <td>
+                        {p.honorees.join('; ') || <span className="sub">None named</span>}
+                        {(p.members ?? []).map((m) => (
+                          <span key={m.bioguide} className="sub">
+                            <Link to={`/member/${m.bioguide}`}>{m.name}’s page</Link>
+                          </span>
+                        ))}
+                      </td>
+                      <td className="n">{num(p.count)}</td>
                       <td className="n">{money(p.total)}</td>
                     </tr>
                   ))}
@@ -332,6 +349,11 @@ export function FirmPage() {
             </div>
           )}
           {r.data.payees.length === 25 && <p className="ledger-note">The 25 largest payees are shown.</p>}
+          <div className="link-row">
+            <a href={`data:text/csv;charset=utf-8,${encodeURIComponent(firmCsv(r.data))}`} download={`ld203-${id}-${year}.csv`}>
+              Download these payees (CSV)
+            </a>
+          </div>
           {r.data.filers.length > 1 && (
             <>
               <h3 className="mini-head">Who in the firm gave</h3>
@@ -349,7 +371,7 @@ export function FirmPage() {
                     {r.data.filers.map((f) => (
                       <tr key={f.filer}>
                         <td>{f.filer}</td>
-                        <td className="n">{f.count}</td>
+                        <td className="n">{num(f.count)}</td>
                         <td className="n">{money(f.total)}</td>
                         <td>
                           <a href={f.reportUrl} target="_blank" rel="noreferrer" aria-label={`${f.filer}’s report at lda.gov`}>
@@ -367,4 +389,27 @@ export function FirmPage() {
       )}
     </div>
   );
+}
+
+function firmCsv(d: Ld203Summary): string {
+  const q = (x: string) => `"${x.replace(/"/g, '""')}"`;
+  const rows = d.payees.map((p) => [q(p.payee), q(p.honorees.join('; ')), String(p.count), p.total.toFixed(2), q(p.reportUrl)].join(','));
+  return [`# LD-203 contributions reported by ${d.registrant} for ${d.year}, from lda.gov`, 'payee,honorees,contributions,total,report', ...rows].join('\n');
+}
+
+const CITE: Record<string, string> = {
+  hr: 'H.R.',
+  s: 'S.',
+  hjres: 'H.J.Res.',
+  sjres: 'S.J.Res.',
+  hres: 'H.Res.',
+  sres: 'S.Res.',
+  hconres: 'H.Con.Res.',
+  sconres: 'S.Con.Res.',
+};
+
+/** "117-hr-5376" to "H.R. 5376"; null for anything else. */
+function citationOf(id: string): string | null {
+  const m = /^(\d{3})-([a-z]+)-(\d+)$/.exec(id);
+  return m && CITE[m[2]!] ? `${CITE[m[2]!]} ${m[3]}` : null;
 }

@@ -127,7 +127,7 @@ export interface Ld203Summary {
   contributions: number;
   /** Contributions are separate payments, so this is a real sum. */
   total: number;
-  payees: { payee: string; honorees: string[]; total: number; count: number; reportUrl: string }[];
+  payees: { payee: string; honorees: string[]; total: number; count: number; reportUrl: string; members?: { bioguide: string; name: string }[] }[];
   /** Who in the firm made the contributions: the firm's own report and each lobbyist's. */
   filers: { filer: string; isFirm: boolean; total: number; count: number; reportUrl: string }[];
   complete: boolean;

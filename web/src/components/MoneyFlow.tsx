@@ -87,9 +87,19 @@ function Sankey({
           return (
             <g key={n.name}>
               <rect x={x0} y={y0} width={x1 - x0} height={Math.max(2, y1 - y0)} rx={3} fill="#1b1f24" />
-              <text x={left ? x0 - 8 : x1 + 8} y={(y0 + y1) / 2 + 4} textAnchor={left ? 'end' : 'start'}>
-                <tspan className="flow-label strong">{n.name.length > 26 ? `${n.name.slice(0, 25).trimEnd()}…` : n.name}</tspan>
-                <tspan className="flow-amount"> {amountOf ? amountOf(n.name, n.value ?? 0) : money(n.value ?? 0)}</tspan>
+              <text
+                x={left ? x0 - 8 : x1 + 8}
+                y={(y0 + y1) / 2 + 4 - (wrapName(n.name).length - 1) * 9}
+                textAnchor={left ? 'end' : 'start'}
+              >
+                {wrapName(n.name).map((line, i, all) => (
+                  <tspan key={i} x={left ? x0 - 8 : x1 + 8} dy={i === 0 ? 0 : 18} className="flow-label strong">
+                    {line}
+                    {i === all.length - 1 && (
+                      <tspan className="flow-amount"> {amountOf ? amountOf(n.name, n.value ?? 0) : money(n.value ?? 0)}</tspan>
+                    )}
+                  </tspan>
+                ))}
               </text>
             </g>
           );
@@ -208,4 +218,20 @@ export function MoneyFlow({ report, citation }: { report: InfluenceReport; citat
       </section>
     </div>
   );
+}
+
+/** A name in lines of about 28 characters at word breaks, at most two; a longer name ends its second line early. */
+function wrapName(name: string): string[] {
+  const words = name.split(/\s+/);
+  const lines: string[] = [];
+  let cur = '';
+  for (const w of words) {
+    if (cur && `${cur} ${w}`.length > 28) {
+      lines.push(cur);
+      cur = w;
+    } else cur = cur ? `${cur} ${w}` : w;
+  }
+  if (cur) lines.push(cur);
+  if (lines.length <= 2) return lines;
+  return [lines[0]!, `${lines.slice(1).join(' ').slice(0, 26).replace(/\s+\S*$/, '')}…`];
 }

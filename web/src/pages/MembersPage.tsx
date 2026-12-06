@@ -85,7 +85,6 @@ function AddressLookup() {
       </form>
       <p className="section-sub">
         Your address goes to the US Census Bureau’s geocoder to find your district, and PoliScope keeps no copy of it.
-        Districts are those of the 119th Congress; some states have new lines for the 2026 election.
       </p>
       <div aria-live="polite">
         {r.state === 'error' && <Failure message={r.message} />}
@@ -96,7 +95,8 @@ function AddressLookup() {
           <div className="member-group">
             <p className="change-sentence">
               {r.matchedAddress} is in {STATES[r.st]}
-              {r.district === '0' ? ', which elects one representative at large' : `’s ${ordinal(Number(r.district))} district`}.
+              {r.district === '0' ? ', which elects one representative at large' : `’s ${ordinal(Number(r.district))} district`}{' '}
+              of the 119th Congress. Some states have new district lines for the 2026 election.
             </p>
             <ul className="member-cards">
               {r.members.map((m) => (
@@ -121,8 +121,10 @@ function AddressLookup() {
 
 function StatePicker() {
   return (
-    <section className="panel" aria-labelledby="states-title">
-      <h2 id="states-title">Or pick a state</h2>
+    <details className="panel state-list">
+      <summary>
+        <h2>Or pick a state from the list</h2>
+      </summary>
       <ul className="state-grid">
         {Object.entries(STATES).map(([code, name]) => (
           <li key={code}>
@@ -130,7 +132,7 @@ function StatePicker() {
           </li>
         ))}
       </ul>
-    </section>
+    </details>
   );
 }
 

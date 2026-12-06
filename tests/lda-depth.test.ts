@@ -79,3 +79,15 @@ describe('titles a bill number carried', () => {
     expect(r.byFiling.get('c')).toEqual(['Inflation Reduction Act of 2022']);
   });
 });
+
+describe('filers’ names', () => {
+  it('keeps acronyms and title-cases words', async () => {
+    const { titleCase } = await import('../server/sources/lda.ts');
+    expect(titleCase('AARP')).toBe('AARP');
+    expect(titleCase('K&L GATES, LLP')).toBe('K&L Gates, LLP');
+    expect(titleCase('BLUE DOGS PAC')).toBe('Blue Dogs PAC');
+    expect(titleCase('BYTEDANCE INC.')).toBe('Bytedance Inc.');
+    expect(titleCase('NATIONAL ASSOCIATION OF REALTORS')).toBe('National Association of Realtors');
+    expect(titleCase('Pfizer Inc.')).toBe('Pfizer Inc.');
+  });
+});

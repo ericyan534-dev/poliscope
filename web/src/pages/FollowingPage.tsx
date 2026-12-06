@@ -57,6 +57,15 @@ export function FollowingPage() {
             Open a bill, for example the <Link to="/bill/119-hr-1">One Big Beautiful Bill Act</Link>, and press{' '}
             <strong>Follow this bill</strong> beside its title.
           </p>
+          <p className="section-sub">A followed bill appears here like this, with a mark when it moves:</p>
+          <div className="recent-card example-card" aria-label="Example of a followed bill">
+            <span className="cit">H.R. 5376 · 117th Congress</span>
+            <span className="title">Inflation Reduction Act of 2022</span>
+            <span className="meta">
+              Became law<strong className="moved"> · moved since you followed it</strong>
+            </span>
+            <span className="meta">Latest action, Aug 16, 2022: Became Public Law No: 117-169.</span>
+          </div>
         </section>
       ) : (
         <ul className="member-cards">

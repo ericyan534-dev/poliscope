@@ -96,7 +96,7 @@ function RollCallCard({ v }: { v: RollCall }) {
           </span>
           {v.chamber} roll call {v.roll}, {longDate(v.date)}
         </h3>
-        <p className="vote-q">{v.question.replace(/\bAdt\b/g, 'amendment')}</p>
+        <p className="vote-q">{v.question.replace(/\bAdt\b/g, 'amendment').replace(/,\)$/, ')')}</p>
         <p className={`vote-result ${passed ? 'is-passed' : 'is-failed'}`}>
           <strong>{v.result.replace(/\s*\(.*\)\s*$/, '')}</strong>, {v.overall.yea} to {v.overall.nay}
           {v.tieBreaker ? `. The ${v.tieBreaker.replace(/^Vice President of the United States/, 'Vice President')}.` : '.'}
@@ -166,7 +166,9 @@ function RollCallCard({ v }: { v: RollCall }) {
                     <td>{m.party}</td>
                     <td>{m.state}</td>
                     <td className="cast" data-cast={castOf(m.vote)}>
-                      {castOf(m.vote) === 'Not Voting' ? 'Not voting' : m.vote}
+                      <span className={castOf(m.vote) === 'Yea' ? 'mark-yea' : castOf(m.vote) === 'Nay' ? 'mark-nay' : undefined}>
+                        {castOf(m.vote) === 'Not Voting' ? 'Not voting' : m.vote}
+                      </span>
                     </td>
                   </tr>
                 ))}

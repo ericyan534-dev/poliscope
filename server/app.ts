@@ -363,7 +363,12 @@ export function createApp(cfg: AppConfig) {
       return;
     }
     try {
-      res.json(await contributionsFor(id, year, cfg.keys.lda));
+      const s = await contributionsFor(id, year, cfg.keys.lda);
+      // Link an honoree to the member's page when the filing names the member in full.
+      res.json({
+        ...s,
+        payees: s.payees.map((p) => ({ ...p, members: p.honorees.flatMap((h) => cfg.corpus.membersNamedIn(h)) })),
+      });
     } catch (err) {
       next(err);
     }

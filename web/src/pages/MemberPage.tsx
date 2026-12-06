@@ -4,7 +4,7 @@ import type { BillSummary, MemberProfile } from '../../../shared/types.ts';
 import { STATES } from '../../../shared/states.ts';
 import { api, type VoteFilter } from '../api.ts';
 import { Failure, Loading, useLoad } from '../components/Load.tsx';
-import { longDate, money, ordinal } from '../lib/format.ts';
+import { longDate, money, ordinal, num } from '../lib/format.ts';
 
 const PARTY: Record<string, string> = { Democrat: 'Democrat', Republican: 'Republican', Independent: 'Independent' };
 
@@ -55,7 +55,7 @@ export function MemberPage() {
             In Congress <strong>{p.servedSince ? `${p.servedSince} to ${p.servedUntil ?? 'today'}` : 'dates unrecorded'}</strong>
           </li>
           <li>
-            Bills sponsored since 2003 <strong>{p.sponsored.count}</strong>
+            Bills sponsored since 2003: <strong>{num(p.sponsored.count)}</strong>
           </li>
         </ul>
         <div className="link-row">
@@ -68,12 +68,19 @@ export function MemberPage() {
             </a>
           )}
         </div>
+        <TermLine p={p} />
+        <nav className="jump" aria-label="On this page">
+          <a href="#sponsored-title">Bills sponsored</a>
+          <a href="#votes-title">How they voted</a>
+          <a href="#committees-title">Committees</a>
+          <a href="#money-title">Campaign money</a>
+        </nav>
       </header>
+      <Laws p={p} />
       <div className="overview member-grid">
         <Sponsored p={p} />
         <div className="stack">
           <Committees p={p} />
-          <Terms p={p} />
         </div>
       </div>
       <VotesCast p={p} />
@@ -90,7 +97,9 @@ const KINDS: { id: Kind; label: string }[] = [
 ];
 
 function Sponsored({ p }: { p: MemberProfile }) {
-  const [kind, setKind] = useState<Kind>('all');
+  // Bills first: commemorative resolutions would otherwise bury the member's legislation.
+  const [kind, setKind] = useState<Kind>('bills');
+  const [moreAreas, setMoreAreas] = useState(false);
   const [area, setArea] = useState<string | null>(null);
   const [pages, setPages] = useState(1);
   const first = useLoad((sig) => api.sponsored(p.bioguide, kind, area, 0, sig), [p.bioguide, kind, area ?? '']);
@@ -108,7 +117,7 @@ function Sponsored({ p }: { p: MemberProfile }) {
       ) : (
         <>
           <p className="change-sentence">
-            {s.count} bills and resolutions since the 108th Congress; {s.passed} passed at least one chamber and {s.laws}{' '}
+            {num(s.count)} bills and resolutions since the 108th Congress; {num(s.passed)} passed at least one chamber and {num(s.laws)}{' '}
             became law.
           </p>
           <div className="filters" role="group" aria-label="Kind of measure">
@@ -119,17 +128,34 @@ function Sponsored({ p }: { p: MemberProfile }) {
             ))}
           </div>
           {first.state === 'ok' && first.data.areas.length > 1 && (
-            <label className="area-pick">
-              Policy area
-              <select value={area ?? ''} onChange={(e) => choose(kind, e.target.value || null)}>
-                <option value="">All areas ({first.data.areas.reduce((n, a) => n + a.count, 0)})</option>
-                {first.data.areas.map((a) => (
-                  <option key={a.area} value={a.area}>
-                    {a.area} ({a.count})
-                  </option>
+            <div className="filters area-pills" role="group" aria-label="Policy area">
+              <button type="button" className="chip" aria-pressed={area === null} onClick={() => choose(kind, null)}>
+                All areas
+              </button>
+              {first.data.areas.slice(0, 5).map((a) => (
+                <button key={a.area} type="button" className="chip" aria-pressed={area === a.area} onClick={() => choose(kind, a.area)}>
+                  {a.area} ({num(a.count)})
+                </button>
+              ))}
+              {first.data.areas.length > 5 &&
+                (moreAreas ? (
+                  <label className="area-pick">
+                    More areas
+                    <select value={area ?? ''} onChange={(e) => choose(kind, e.target.value || null)}>
+                      <option value="">All areas</option>
+                      {first.data.areas.slice(5).map((a) => (
+                        <option key={a.area} value={a.area}>
+                          {a.area} ({num(a.count)})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  <button type="button" className="chip" onClick={() => setMoreAreas(true)}>
+                    {first.data.areas.length - 5} more areas
+                  </button>
                 ))}
-              </select>
-            </label>
+            </div>
           )}
           {first.state === 'loading' ? (
             <Loading what="Reading the member’s bills…" />
@@ -138,7 +164,7 @@ function Sponsored({ p }: { p: MemberProfile }) {
           ) : (
             <>
               <p className="section-sub" aria-live="polite">
-                {first.data.total} {first.data.total === 1 ? 'measure' : 'measures'}
+                {num(first.data.total)} {first.data.total === 1 ? 'measure' : 'measures'}
                 {area ? ` in ${area}` : ''}, those furthest along first.
               </p>
               <ul className="bill-list">
@@ -152,7 +178,7 @@ function Sponsored({ p }: { p: MemberProfile }) {
               {pages * first.data.pageSize < first.data.total && (
                 <button type="button" className="chip show-all" onClick={() => setPages((n) => n + 1)}>
                   Show the next {Math.min(first.data.pageSize, first.data.total - pages * first.data.pageSize)} of{' '}
-                  {first.data.total}
+                  {num(first.data.total)}
                 </button>
               )}
             </>
@@ -247,7 +273,7 @@ function VotesCast({ p }: { p: MemberProfile }) {
             ))}
           </div>
           <div className="table-wrap">
-            <table className="ledger stack-narrow">
+            <table className="ledger">
               <thead>
                 <tr>
                   <th>Date</th>
@@ -263,7 +289,7 @@ function VotesCast({ p }: { p: MemberProfile }) {
                     <td className="nowrap">{longDate(v.date)}</td>
                     <td>
                       <Link to={`/bill/${v.billId}/votes`}>{v.citation ?? v.billId}</Link>
-                      {v.title && <span className="sub">{v.title.length > 110 ? `${v.title.slice(0, 108)}…` : v.title}</span>}
+                      {v.title && <span className="title-line">{clip(v.title, 110)}</span>}
                     </td>
                     <td>
                       {v.question.replace(/\bAdt\b/g, 'amendment')}
@@ -274,7 +300,7 @@ function VotesCast({ p }: { p: MemberProfile }) {
                       </span>
                     </td>
                     <td className="cast-cell" data-cast={v.vote}>
-                      {v.vote}
+                      <span className={v.vote === 'Yea' ? 'mark-yea' : v.vote === 'Nay' ? 'mark-nay' : undefined}>{v.vote}</span>
                     </td>
                     <td>
                       {v.result}
@@ -335,9 +361,17 @@ function Committees({ p }: { p: MemberProfile }) {
           ))}
           {subs.length > 0 && (
             <li>
-              <span className="sub">
-                Subcommittees: {subs.map((c) => `${c.name}${c.title ? ` (${c.title})` : ''}`).join('; ')}
-              </span>
+              <details className="subs">
+                <summary>{subs.length} subcommittees</summary>
+                <ul className="plain-list">
+                  {subs.map((c) => (
+                    <li key={c.code}>
+                      {c.name}
+                      {c.title && <span className="sub">{c.title}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </details>
             </li>
           )}
         </ul>
@@ -346,25 +380,55 @@ function Committees({ p }: { p: MemberProfile }) {
   );
 }
 
-function Terms({ p }: { p: MemberProfile }) {
-  const terms = [...p.terms].reverse().slice(0, 8);
+/** The member's terms drawn as a line: House green, Senate blue, one stop per term, the current one marked. */
+function TermLine({ p }: { p: MemberProfile }) {
+  const terms = p.terms.filter((t) => t.end >= '2003-01-01');
+  if (terms.length === 0) return null;
+  const today = new Date().toISOString().slice(0, 10);
   return (
-    <section className="panel" aria-labelledby="terms-title">
-      <h2 id="terms-title">Terms served</h2>
-      <ol className="terms">
-        {terms.map((t) => (
-          <li key={t.start}>
-            <span className={`bullet fill c-${t.type === 'sen' ? 'senate' : 'house'}`} aria-hidden="true" />
-            <span>
-              {t.type === 'sen' ? 'Senate' : `House, ${t.district === 0 ? 'at large' : `district ${t.district}`}`}, {t.state}
-            </span>
-            <span className="sub">
-              {t.start.slice(0, 4)} to {t.end.slice(0, 4)}
-              {t.party ? `, ${t.party}` : ''}
+    <ol className="term-line" aria-label="Terms served since 2003">
+      {terms.map((t) => {
+        const current = p.current && t.start <= today && t.end >= today;
+        return (
+          <li key={t.start} className={`term ${t.type === 'sen' ? 'senate' : 'house'}`} data-current={current}>
+            <span className="term-track" aria-hidden="true" />
+            <span className="term-stop" aria-hidden="true" />
+            <span className="term-label">
+              {t.start.slice(0, 4)}–{t.end.slice(0, 4)}
+              <span className="sub">
+                {t.type === 'sen' ? 'Senate' : `House${t.district === 0 ? ', at large' : `, district ${t.district}`}`}
+                {current ? ', current term' : ''}
+              </span>
             </span>
           </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** The bills this member sponsored that became law, first, so legislation is never buried. */
+function Laws({ p }: { p: MemberProfile }) {
+  const laws = p.sponsored.bills.filter((b) => b.status === 'Became law');
+  if (laws.length === 0) return null;
+  return (
+    <section className="laws-strip" aria-labelledby="laws-title">
+      <h2 id="laws-title">
+        <span className="roundel r-president" aria-hidden="true">
+          L
+        </span>
+        {num(p.sponsored.laws)} sponsored {p.sponsored.laws === 1 ? 'bill' : 'bills'} became law
+      </h2>
+      <ul>
+        {laws.slice(0, 8).map((b) => (
+          <li key={b.id}>
+            <Link to={`/bill/${b.id}`}>
+              <strong>{b.citation}</strong>, {ordinal(b.congress)} Congress
+              <span className="title-line">{clip(b.title, 120)}</span>
+            </Link>
+          </li>
         ))}
-      </ol>
+      </ul>
     </section>
   );
 }
@@ -462,4 +526,11 @@ function titleCase(s: string): string {
     .map((w) => (KEEP.test(w.toUpperCase()) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)))
     .join('')
     .replace(/\b(Of|And|The|For|To|In|On)\b/g, (x, _y, i: number) => (i === 0 ? x : x.toLowerCase()));
+}
+
+/** Shortens a long title at a word boundary. */
+function clip(s: string, max: number): string {
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max);
+  return `${cut.slice(0, cut.lastIndexOf(' ')).replace(/[,;:]$/, '')}…`;
 }

@@ -8,7 +8,7 @@ import { VotesList } from '../components/Votes.tsx';
 import { isSaved, saveBill, touchSaved, unsaveBill } from '../lib/saved.ts';
 import { LINE_NAME, RouteMap } from '../components/RouteMap.tsx';
 import { Thread } from '../components/Thread.tsx';
-import { longDate, lowerFirst, memberLine, money, ordinal, plainVersion } from '../lib/format.ts';
+import { longDate, lowerFirst, memberLine, money, ordinal, plainVersion, num } from '../lib/format.ts';
 import { currentStation, routeOf, type Station } from '../lib/route.ts';
 import { rememberBill } from '../lib/recent.ts';
 
@@ -630,7 +630,9 @@ function Votes({ bill }: { bill: BillDetail }) {
 
 function SaveButton({ bill }: { bill: BillDetail }) {
   const [saved, setSaved] = useState(() => isSaved(bill.id));
+  const [justSaved, setJustSaved] = useState(false);
   return (
+    <>
     <button
       type="button"
       className="chip save"
@@ -638,12 +640,30 @@ function SaveButton({ bill }: { bill: BillDetail }) {
       onClick={() => {
         if (saved) unsaveBill(bill.id);
         else saveBill({ id: bill.id, citation: bill.citation, congress: bill.congress, title: bill.title, status: bill.status });
+        setJustSaved(!saved);
         setSaved(!saved);
       }}
     >
       <span className="save-mark" aria-hidden="true" />
       {saved ? 'Following this bill' : 'Follow this bill'}
     </button>
+    {justSaved && saved && (
+      <span className="follow-note" role="status">
+        Added to <Link to="/following">your Following list</Link>.
+        <button
+          type="button"
+          className="chip"
+          onClick={() => {
+            unsaveBill(bill.id);
+            setSaved(false);
+            setJustSaved(false);
+          }}
+        >
+          Undo
+        </button>
+      </span>
+    )}
+    </>
   );
 }
 
@@ -964,7 +984,7 @@ function Money({ bill }: { bill: BillDetail }) {
           <>
             <TitlesNote l={l} citation={bill.citation} />
             <p className="ledger-note">
-              {l.filingCount} reports filed in {l.years.join(' and ')} at lda.gov. Sums are income or expenses as filed: a
+              {num(l.filingCount)} reports filed in {l.years.join(' and ')} at lda.gov. Sums are income or expenses as filed: a
               firm reports its income from a client and a client lobbying for itself reports its expenses, so the two can
               overlap, and each figure covers every issue on its filing.
             </p>
@@ -975,7 +995,7 @@ function Money({ bill }: { bill: BillDetail }) {
                     <th>Client</th>
                     <th>Filed by</th>
                     <th className="n">Reports</th>
-                    <th className="n">Sum as filed</th>
+                    <th className="n">Amount reported</th>
                     <th>Filings</th>
                   </tr>
                 </thead>
@@ -983,7 +1003,7 @@ function Money({ bill }: { bill: BillDetail }) {
                   {clients.map((c) => (
                     <tr key={c.client}>
                       <td>
-                        <Link to={`/org?name=${encodeURIComponent(c.client)}`}>{c.client}</Link>
+                        <Link to={`/org?name=${encodeURIComponent(c.client)}&bill=${bill.id}`}>{c.client}</Link>
                         {(l.titles?.length ?? 0) > 1 && c.titlesUsed?.length > 0 && (
                           <span className="sub">Named as {c.titlesUsed.join('; ')}</span>
                         )}
@@ -1009,7 +1029,7 @@ function Money({ bill }: { bill: BillDetail }) {
                           </span>
                         ))}
                       </td>
-                      <td className="n">{c.filings.length}</td>
+                      <td className="n">{num(c.filings.length)}</td>
                       <td className="n">{money(c.total)}</td>
                       <td>
                         {c.filings.slice(0, 4).map((f, i) => (
@@ -1111,7 +1131,7 @@ function TitlesNote({ l, citation }: { l: InfluenceReport['lobbying']; citation:
           <li key={t.title}>
             <span className="t">{t.title}</span>
             <span className="n">
-              {t.filings} {t.filings === 1 ? 'report' : 'reports'}
+              {num(t.filings)} {t.filings === 1 ? 'report' : 'reports'}
             </span>
           </li>
         ))}
@@ -1122,12 +1142,12 @@ function TitlesNote({ l, citation }: { l: InfluenceReport['lobbying']; citation:
               {other.samples.length > 0 && <span className="sub">For example “{other.samples[0]!.text}”</span>}
             </span>
             <span className="n">
-              {other.filings} {other.filings === 1 ? 'report' : 'reports'}
+              {num(other.filings)} {other.filings === 1 ? 'report' : 'reports'}
             </span>
           </li>
         )}
       </ul>
-      <p className="sub">A report that uses two titles counts under each.</p>
+      <p>A report that uses two titles counts under each.</p>
     </div>
   );
 }

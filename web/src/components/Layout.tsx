@@ -1,5 +1,18 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
+
+/** Copies each ledger column's heading onto its cells, so a table read as cards on a phone keeps its labels. */
+function labelCells(root: HTMLElement): void {
+  for (const table of Array.from(root.querySelectorAll<HTMLTableElement>('table.ledger'))) {
+    const heads = Array.from(table.querySelectorAll('thead th')).map((th) => th.textContent?.trim() ?? '');
+    for (const row of Array.from(table.querySelectorAll('tbody tr'))) {
+      Array.from(row.children).forEach((cell, i) => {
+        const label = heads[i];
+        if (label && cell instanceof HTMLElement && cell.dataset.label !== label) cell.dataset.label = label;
+      });
+    }
+  }
+}
 
 /** The mark: a station stop on a line. */
 export function Mark() {
@@ -12,6 +25,15 @@ export function Mark() {
 }
 
 export function Layout({ children }: { children: ReactNode }) {
+  const main = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const el = main.current;
+    if (!el) return;
+    labelCells(el);
+    const watch = new MutationObserver(() => labelCells(el));
+    watch.observe(el, { childList: true, subtree: true });
+    return () => watch.disconnect();
+  }, []);
   return (
     <>
       <a className="skip" href="#main">
@@ -30,14 +52,11 @@ export function Layout({ children }: { children: ReactNode }) {
             <NavLink to="/members">Members</NavLink>
             <NavLink to="/lobbying">Lobbying</NavLink>
             <NavLink to="/following">Following</NavLink>
-            <NavLink to="/about">
-              <span className="wide-only">How it works</span>
-              <span className="narrow-only">About</span>
-            </NavLink>
+            <NavLink to="/about">About</NavLink>
           </nav>
         </div>
       </header>
-      <main id="main" tabIndex={-1}>
+      <main id="main" tabIndex={-1} ref={main}>
         {children}
       </main>
       <footer className="foot">

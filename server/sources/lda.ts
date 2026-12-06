@@ -114,13 +114,26 @@ export function groupByClient(
   return Array.from(byClient.values()).sort((a, b) => b.total - a.total || b.filings.length - a.filings.length);
 }
 
-function titleCase(s: string): string {
+
+/**
+ * Names arrive in capitals. A one-word name of up to five letters (AARP) and any word without a vowel (NRCC, K&L)
+ * keep their capitals, since they are acronyms; every other word takes title case.
+ */
+export function titleCase(s: string): string {
   if (s !== s.toUpperCase()) return s.trim();
+  const words = s.trim().split(/\s+/).filter(Boolean);
+  const single = words.length === 1;
   return s
-    .toLowerCase()
-    .replace(/\b([a-z])/g, (c) => c.toUpperCase())
-    .replace(/\b(Llc|Lp|Llp|Usa|Pac|Ii|Iii)\b/g, (w) => w.toUpperCase())
-    .trim();
+    .trim()
+    .split(/(\s+|-|\/|\()/)
+    .map((w, i) => {
+      const bare = w.replace(/[^A-Z&]/g, '');
+      if (bare.length >= 2 && ((single && bare.length <= 5) || !/[AEIOU]/.test(bare))) return w;
+      const lower = w.toLowerCase().replace(/\b([a-z])/g, (c) => c.toUpperCase());
+      return i > 0 && /^(Of|And|The|For|To|In|On|At|By)$/.test(lower) ? lower.toLowerCase() : lower;
+    })
+    .join('')
+    .replace(/\b(Llc|Lp|Llp|Usa|Pac|Ii|Iii|Inc)\b/g, (w) => (w === 'Inc' ? w : w.toUpperCase()));
 }
 
 export interface LdaResult {

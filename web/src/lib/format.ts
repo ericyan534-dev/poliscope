@@ -13,6 +13,11 @@ export function longDate(iso: string | null | undefined): string {
   return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
+/** A count with thousands separators. */
+export function num(n: number): string {
+  return n.toLocaleString('en-US');
+}
+
 export function money(n: number | null | undefined): string {
   if (n === null || n === undefined) return '—';
   return `$${Math.round(n).toLocaleString('en-US')}`;

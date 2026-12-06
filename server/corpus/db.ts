@@ -376,6 +376,16 @@ export class Corpus {
       .all(state, district) as PersonRow[];
   }
 
+  /** Members whose full name appears in a piece of text, such as an LD-203 honoree line. */
+  membersNamedIn(text: string): { bioguide: string; name: string }[] {
+    if (!this.hasTable('people')) return [];
+    this.peopleNames ??= this.db.prepare('SELECT bioguide, name FROM people').all() as { bioguide: string; name: string }[];
+    const t = text.toLowerCase();
+    return this.peopleNames.filter((p) => p.name.length > 6 && t.includes(p.name.toLowerCase()));
+  }
+
+  private peopleNames: { bioguide: string; name: string }[] | null = null;
+
   searchPeople(q: string, limit = 12): PersonRow[] {
     if (!this.hasTable('people')) return [];
     const state = stateCode(q);
