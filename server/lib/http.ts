@@ -120,7 +120,20 @@ function record(url: string, status: number, body: string): void {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function getText(url: string, opts: GetOptions = {}): Promise<string> {
+const inflight = new Map<string, Promise<string>>();
+
+/** Two parts of one page asking for the same uncached file share a single request. */
+export function getText(url: string, opts: GetOptions = {}): Promise<string> {
+  if ((opts.ttlMs ?? 24 * 3600_000) <= 0) return fetchText(url, opts);
+  const key = `${urlHash(url)}|${JSON.stringify(opts.headers ?? {})}`;
+  const running = inflight.get(key);
+  if (running) return running;
+  const p = fetchText(url, opts).finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
+}
+
+async function fetchText(url: string, opts: GetOptions = {}): Promise<string> {
   const { ttlMs = 24 * 3600_000, timeoutMs = 15_000, maxBytes = 16 * 1024 * 1024, retries = 2, headers = {} } = opts;
   const host = new URL(url).host;
   if (!ALLOWED_HOSTS.has(host)) throw new UpstreamError(host, 0, `Host ${host} is outside the allow-list`);
