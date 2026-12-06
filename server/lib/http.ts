@@ -11,6 +11,9 @@ export const ALLOWED_HOSTS = new Set([
   'lda.gov',
   'api.open.fec.gov',
   'www.fec.gov',
+  'clerk.house.gov',
+  'www.senate.gov',
+  'www.federalregister.gov',
 ]);
 
 export class UpstreamError extends Error {

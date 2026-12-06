@@ -18,6 +18,10 @@ import { freshen } from './sources/congress.ts';
 import { fetchBill } from './sources/govinfo.ts';
 import { influenceReport } from './tools/influenceLookup.ts';
 import { compareVersions, sectionDiff, versionsReport } from './tools/policyDna.ts';
+import { memberProfile } from './tools/memberProfile.ts';
+import { decisiveVotes } from './sources/votes.ts';
+import { rulesForLaw } from './sources/fedreg.ts';
+import { contributionsFor, orgProfile, searchClients, summariseOrg } from './sources/lda.ts';
 
 export interface AppConfig {
   corpus: Corpus;
@@ -263,6 +267,113 @@ export function createApp(cfg: AppConfig) {
     }),
   );
 
+  app.get(
+    '/api/bills/:id/votes',
+    withBill(async (_req, res, bill) => {
+      const votes = await decisiveVotes(bill.actions);
+      // Senate roll calls name senators by LIS id; link them to Bioguide ids where the index knows them.
+      const lis = votes.filter((v) => v.chamber === 'Senate').flatMap((v) => v.members.map((m) => m.id));
+      const map = cfg.corpus.bioguideByLis(Array.from(new Set(lis)));
+      res.json({
+        billId: bill.id,
+        votes: votes.map((v) => (v.chamber === 'Senate' ? { ...v, members: v.members.map((m) => ({ ...m, id: map.get(m.id) ?? m.id })) } : v)),
+      });
+    }),
+  );
+  app.get(
+    '/api/bills/:id/rules',
+    withBill(async (_req, res, bill) => {
+      if (!bill.law) {
+        res.json({ billId: bill.id, rules: null });
+        return;
+      }
+      res.json({ billId: bill.id, rules: await rulesForLaw(bill.law) });
+    }),
+  );
+
+  app.get('/api/registrants/:id/contributions', async (req, res, next) => {
+    const id = Number(req.params.id);
+    const year = Number(req.query.year);
+    if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(year) || year < 2008 || year > new Date().getUTCFullYear()) {
+      fail(res, 400, 'bad_input', 'Pick a lobbying firm and a year from 2008 on.');
+      return;
+    }
+    try {
+      res.json(await contributionsFor(id, year, cfg.keys.lda));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get('/api/orgs', async (req, res, next) => {
+    const q = String(req.query.q ?? '').trim().slice(0, 80);
+    if (q.length < 2) {
+      fail(res, 400, 'bad_input', 'Type at least two letters of an organisation’s name.');
+      return;
+    }
+    try {
+      res.json({ hits: await searchClients(q, cfg.keys.lda) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get('/api/orgs/profile', async (req, res, next) => {
+    const name = String(req.query.name ?? '').trim().slice(0, 120);
+    const thisYear = new Date().getUTCFullYear();
+    const to = Math.max(1999, Math.min(thisYear, Number(req.query.to) || thisYear));
+    const from = Math.max(1999, Math.min(to, Number(req.query.from) || to - 3));
+    if (name.length < 2) {
+      fail(res, 400, 'bad_input', 'That organisation name is too short.');
+      return;
+    }
+    try {
+      const years = Array.from({ length: Math.min(6, to - from + 1) }, (_, i) => to - i);
+      const profile = summariseOrg(await orgProfile(name, years, cfg.keys.lda));
+      // Name each bill the filings mention when the index holds it.
+      const bills = profile.bills.map((b) => {
+        const hit = cfg.corpus.byId(b.id);
+        return hit ? { ...b, title: hit.title, citation: hit.citation } : b;
+      });
+      res.json({ ...profile, bills });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get('/api/members', (req, res) => {
+    const q = String(req.query.q ?? '').trim().slice(0, 80);
+    if (q.length < 2) {
+      fail(res, 400, 'bad_input', 'Type at least two letters of a name.');
+      return;
+    }
+    res.json({
+      hits: cfg.corpus.searchPeople(q).map((p) => ({
+        bioguide: p.bioguide,
+        name: p.name,
+        party: p.party,
+        state: p.state,
+        district: p.district,
+        chamber: p.chamber,
+        current: p.current === 1,
+      })),
+    });
+  });
+
+  app.get('/api/members/:bioguide', (req, res) => {
+    const id = String(req.params.bioguide);
+    if (!/^[A-Z]\d{6}$/.test(id)) {
+      fail(res, 404, 'not_found', 'That is not a Bioguide id.');
+      return;
+    }
+    const profile = memberProfile(cfg.corpus, id, Number(req.query.cycle) || undefined);
+    if (!profile) {
+      fail(res, 404, 'not_found', 'PoliScope has no member with that id for the Congresses it covers.');
+      return;
+    }
+    res.json(profile);
+  });
+
   app.use('/api', (_req, res) => fail(res, 404, 'not_found', 'There is nothing at this address.'));
 
   if (cfg.webDir && existsSync(join(cfg.webDir, 'index.html'))) {
@@ -272,8 +383,17 @@ export function createApp(cfg: AppConfig) {
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof UpstreamError) {
-      const source =
-        err.host.includes('govinfo') ? 'GovInfo' : err.host.includes('lda') ? 'the Senate lobbying database' : err.host.includes('fec') ? 'the FEC' : 'Congress.gov';
+      const source = err.host.includes('govinfo')
+        ? 'GovInfo'
+        : err.host.includes('lda')
+          ? 'the Senate lobbying database'
+          : err.host.includes('fec')
+            ? 'the FEC'
+            : err.host.includes('federalregister')
+              ? 'the Federal Register'
+              : err.host.includes('senate.gov') || err.host.includes('clerk.house')
+                ? 'the chamber’s vote records'
+                : 'Congress.gov';
       fail(res, 502, 'upstream', `${source} did not answer just now. Please try again in a minute.`);
       return;
     }

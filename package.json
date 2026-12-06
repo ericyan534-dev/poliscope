@@ -17,7 +17,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "ingest": "tsx scripts/ingest.ts",
-    "precompute": "tsx --env-file-if-exists=.env scripts/precompute.ts"
+    "precompute": "tsx --env-file-if-exists=.env scripts/precompute.ts",
+    "ingest:extras": "tsx scripts/ingest-extras.ts"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",

@@ -109,6 +109,19 @@ function toBill(r: BillRow): IndexedBill {
   };
 }
 
+export interface PersonRow {
+  bioguide: string;
+  name: string;
+  party: string | null;
+  state: string | null;
+  district: string | null;
+  chamber: string | null;
+  lis: string | null;
+  fec_ids: string;
+  terms: string;
+  current: number;
+}
+
 export interface FecTotals {
   candId: string;
   cycle: number;
@@ -233,6 +246,78 @@ export class Corpus {
       scored.push({ rowid: this.vectorRowids[i]!, score: dot / 127 });
     }
     return scored.sort((a, b) => b.score - a.score).slice(0, limit);
+  }
+
+  hasTable(name: string): boolean {
+    return Boolean(this.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name));
+  }
+
+  person(bioguide: string): PersonRow | null {
+    if (!this.hasTable('people')) return null;
+    return (this.db.prepare('SELECT * FROM people WHERE bioguide = ?').get(bioguide) as PersonRow | undefined) ?? null;
+  }
+
+  /** Senate roll calls name senators by LIS id; this maps them to Bioguide ids. */
+  bioguideByLis(lis: string[]): Map<string, string> {
+    const out = new Map<string, string>();
+    if (!this.hasTable('people') || lis.length === 0) return out;
+    const rows = this.db
+      .prepare(`SELECT lis, bioguide FROM people WHERE lis IN (${lis.map(() => '?').join(',')})`)
+      .all(...lis) as { lis: string; bioguide: string }[];
+    for (const r of rows) out.set(r.lis, r.bioguide);
+    return out;
+  }
+
+  searchPeople(q: string, limit = 12): PersonRow[] {
+    if (!this.hasTable('people')) return [];
+    const words = q.toLowerCase().split(/\s+/).filter((w) => w.length > 1).slice(0, 4);
+    if (words.length === 0) return [];
+    const where = words.map(() => 'lower(name) LIKE ?').join(' AND ');
+    return this.db
+      .prepare(`SELECT * FROM people WHERE ${where} ORDER BY current DESC, name LIMIT ?`)
+      .all(...words.map((w) => `%${w}%`), limit) as PersonRow[];
+  }
+
+  committeesOf(bioguide: string): { code: string; name: string; chamber: string; parent: string | null; title: string | null }[] {
+    if (!this.hasTable('committee_members')) return [];
+    return this.db
+      .prepare(
+        'SELECT c.code, c.name, c.chamber, c.parent, m.title FROM committee_members m JOIN committees c ON c.code = m.code WHERE m.bioguide = ? ORDER BY c.parent IS NOT NULL, c.name',
+      )
+      .all(bioguide) as { code: string; name: string; chamber: string; parent: string | null; title: string | null }[];
+  }
+
+  sponsored(bioguide: string, limit = 30): { count: number; laws: number; passed: number; bills: IndexedBill[] } {
+    const counts = this.db
+      .prepare(
+        "SELECT count(*) AS n, sum(status = 'Became law') AS laws, sum(status_rank >= 3) AS passed FROM bills WHERE json_extract(sponsor, '$.bioguideId') = ?",
+      )
+      .get(bioguide) as { n: number; laws: number | null; passed: number | null };
+    const rows = this.db
+      .prepare(
+        "SELECT * FROM bills WHERE json_extract(sponsor, '$.bioguideId') = ? ORDER BY status_rank DESC, latest_action_date DESC LIMIT ?",
+      )
+      .all(bioguide, limit) as BillRow[];
+    return { count: counts.n, laws: counts.laws ?? 0, passed: counts.passed ?? 0, bills: rows.map(toBill) };
+  }
+
+  /** Committees and PACs that gave directly to a candidate's campaign committee in one cycle (FEC 24K). */
+  committeeGifts(candIds: string[], cycle: number, limit = 15): { cmteId: string; name: string; connectedOrg: string | null; total: number; count: number }[] {
+    if (!this.hasTable('member_pacs') || candIds.length === 0) return [];
+    return (
+      this.db
+        .prepare(
+          `SELECT p.cmte_id AS cmteId, coalesce(f.name, p.cmte_id) AS name, f.connected_org AS connectedOrg, sum(p.total) AS total, sum(p.n) AS count
+           FROM member_pacs p LEFT JOIN fec_committees f ON f.cmte_id = p.cmte_id
+           WHERE p.cycle = ? AND p.cand_id IN (${candIds.map(() => '?').join(',')})
+           GROUP BY p.cmte_id ORDER BY total DESC LIMIT ?`,
+        )
+        .all(cycle, ...candIds, limit) as { cmteId: string; name: string; connectedOrg: string | null; total: number; count: number }[]
+    );
+  }
+
+  fecCycles(): number[] {
+    return (this.db.prepare('SELECT DISTINCT cycle FROM fec_totals ORDER BY cycle DESC').all() as { cycle: number }[]).map((r) => r.cycle);
   }
 
   member(bioguide: string): { name: string; fecIds: string[] } | null {

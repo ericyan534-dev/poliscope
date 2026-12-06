@@ -67,7 +67,7 @@ async function buildInfluenceReport(corpus: Corpus, bill: BillDetail, keys: Infl
       years: lobbying.years,
       filingCount: lobbying.filings.length,
       complete: lobbying.complete,
-      clients: groupByClient(lobbying.filings),
+      clients: groupByClient(lobbying.filings, bill),
     },
     finance: { cycle: finance.cycle, rows },
   };

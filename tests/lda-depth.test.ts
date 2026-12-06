@@ -1,0 +1,49 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { billsMentioned, groupByClient, summariseContributions, summariseOrg } from '../server/sources/lda.ts';
+
+const clientFilings = JSON.parse(readFileSync('tests/fixtures/lda/lda-client-filings.json', 'utf8')).results;
+
+describe('lobbying in depth', () => {
+  it('finds the bill numbers written in issue text, for the Congress sitting that year', () => {
+    expect(billsMentioned('H.R. 7521, Protecting Americans; S. 686, RESTRICT Act; H.Res. 12', 2024)).toEqual(['118-hr-7521', '118-s-686', '118-hres-12']);
+    expect(billsMentioned('HR5376 and S.J.Res. 4', 2022)).toEqual(['117-hr-5376', '117-sjres-4']);
+  });
+
+  it('keeps the lobbyists named on activities that mention the bill', () => {
+    const groups = groupByClient(clientFilings, { type: 'hr', number: 7521 });
+    const bd = groups.find((g) => /Bytedance/i.test(g.client));
+    expect(bd?.clientId).toBe(140427);
+    expect(bd?.registrantIds[0]).toBe(32098);
+    expect(bd?.lobbyists.length).toBeGreaterThan(0);
+  });
+
+  it('summarises an organisation by year, issue and bill', () => {
+    const p = summariseOrg({ name: 'BYTEDANCE INC.', years: [2024], filings: clientFilings, complete: true });
+    expect(p.filingCount).toBe(clientFilings.length);
+    expect(p.byYear[0]?.year).toBe(2024);
+    expect(p.bills.some((b) => b.id === '118-hr-7521')).toBe(true);
+    expect(p.issues.length).toBeGreaterThan(0);
+    expect(p.recent[0]?.url).toMatch(/^https:\/\/lda\.gov\/filings\/public\/filing\//);
+  });
+
+  it('sums LD-203 contributions by payee, since each is a separate payment', () => {
+    const report = (items: object[]) => ({
+      filing_uuid: 'u',
+      filing_year: 2024,
+      filing_document_url: 'https://lda.gov/filings/public/contribution/u/print/',
+      registrant: { id: 32098, name: 'K&L GATES, LLP' },
+      contribution_items: items,
+    });
+    const s = summariseContributions('K&L GATES, LLP', 2024, [
+      report([
+        { payee_name: 'BLUE DOGS PAC', honoree_name: 'Supporting members of the Blue Dog Coalition', amount: '2000.00' },
+        { payee_name: 'ACROSS THE AISLE PAC', honoree_name: 'Supporting members of the Across the Aisle PAC', amount: '1500.00' },
+      ]),
+      report([{ payee_name: 'BLUE DOGS PAC', honoree_name: 'Supporting members of the Blue Dog Coalition', amount: '500.00' }]),
+      report([]),
+    ], true);
+    expect(s).toMatchObject({ registrant: 'K&L Gates, LLP', reports: 3, reportsWithContributions: 2, contributions: 3, total: 4000 });
+    expect(s.payees[0]).toMatchObject({ payee: 'Blue Dogs PAC', total: 2500, count: 2 });
+  });
+});

@@ -36,6 +36,10 @@ const ARRAY_PATHS = new Set([
   'billStatus.bill.subjects.legislativeSubjects.item',
   'billStatus.bill.laws.item',
   'billStatus.bill.actions.item.recordedVotes.recordedVote',
+  'billStatus.bill.committees.item',
+  'billStatus.bill.committees.item.activities.item',
+  'billStatus.bill.committeeReports.committeeReport',
+  'billStatus.bill.cboCostEstimates.item',
 ]);
 
 const parser = new XMLParser({
@@ -233,6 +237,23 @@ export function parseBillStatus(xml: string): ParsedBill {
     };
   });
 
+  const committees = arr(obj(bill.committees).item).map((c) => ({
+    name: str(c.name),
+    chamber: str(c.chamber),
+    code: str(c.systemCode),
+    activities: arr(obj(c.activities).item)
+      .map((a) => ({ name: str(a.name), date: str(a.date).slice(0, 10) }))
+      .sort((x, y) => x.date.localeCompare(y.date)),
+  }));
+  const reports = arr(obj(bill.committeeReports).committeeReport)
+    .map((r) => str(r.citation))
+    .filter(Boolean)
+    .map((citation) => ({ citation, url: reportUrl(citation) }));
+  const costEstimates = arr(obj(bill.cboCostEstimates).item)
+    .map((e) => ({ title: str(e.title), date: str(e.pubDate).slice(0, 10), description: str(e.description), url: str(e.url) }))
+    .filter((e) => /^https:\/\/www\.cbo\.gov\//.test(e.url))
+    .sort((x, y) => x.date.localeCompare(y.date));
+
   const latest = obj(bill.latestAction);
   const latestAction = str(latest.actionDate)
     ? { date: str(latest.actionDate), text: str(latest.text) }
@@ -247,6 +268,9 @@ export function parseBillStatus(xml: string): ParsedBill {
     title: displayTitle || officialTitle,
     officialTitle,
     shortTitles,
+    committees,
+    reports,
+    costEstimates,
     sponsor,
     cosponsorCount: cosponsors.length,
     cosponsors,
@@ -268,3 +292,11 @@ export function parseBillStatus(xml: string): ParsedBill {
   };
 }
 
+
+/** "H. Rept. 117-130,Book 1" -> its Congress.gov page. */
+export function reportUrl(citation: string): string {
+  const m = /^(H|S)\.\s*Rept\.\s*(\d+)-(\d+)(?:,\s*Book\s*(\d+))?/i.exec(citation);
+  if (!m) return 'https://www.congress.gov/congressional-reports';
+  const chamber = m[1]!.toUpperCase() === 'H' ? 'house-report' : 'senate-report';
+  return `https://www.congress.gov/congressional-report/${ordinal(Number(m[2]))}-congress/${chamber}/${m[3]}${m[4] ? `/${m[4]}` : ''}`;
+}

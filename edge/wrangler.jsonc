@@ -18,7 +18,7 @@
   "vars": {
     "BACKEND_ORIGIN": "https://lqy-poliscope.fly.dev",
     // Method and path allow-list. A trailing * matches a prefix. Anything else is refused.
-    "ALLOW": "GET /api/status, POST /api/ask, GET /api/search, GET /api/bills/*",
+    "ALLOW": "GET /api/status, POST /api/ask, GET /api/search, GET /api/bills/*, GET /api/members, GET /api/members/*, GET /api/orgs, GET /api/orgs/*, GET /api/registrants/*",
     "DAILY_BUDGET": "3000", // requests per UTC day, status checks excluded; a bill page makes three or four
     "MAX_BODY_BYTES": "16384",
     "KILL_SWITCH": "0" // "1" answers every guarded request with 503

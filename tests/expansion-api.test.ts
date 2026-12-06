@@ -1,0 +1,106 @@
+// The expansion endpoints, against upstream responses recorded from the production host
+// (tests/fixtures/http-expansion, see scripts/record-expansion.ts). No request leaves the test.
+import request from 'supertest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { MemberProfile, OrgProfile, RollCall, RulesReport, Ld203Summary } from '../shared/types.ts';
+import { createApp } from '../server/app.ts';
+import { clearHttpCache, replayFetcher, setDiskCache, setFetcher } from '../server/lib/http.ts';
+import type { Corpus } from '../server/corpus/db.ts';
+import { fixtureCorpus } from './helpers.ts';
+
+let corpus: Corpus;
+beforeAll(async () => {
+  ({ corpus } = await fixtureCorpus());
+  setDiskCache(null);
+  clearHttpCache();
+  setFetcher(replayFetcher('tests/fixtures/http-expansion'));
+});
+
+const app = () =>
+  createApp({
+    corpus,
+    embedder: null,
+    model: null,
+    modelId: 'test',
+    killSwitch: false,
+    dailyBudget: 5,
+    askPer10Min: 8,
+    askPerDay: 40,
+    keys: { congress: 'DEMO_KEY', fec: 'DEMO_KEY' },
+    version: 'test',
+    log: () => {},
+  });
+
+describe('votes', () => {
+  it('returns the CHIPS Act roll calls with each member, Senate ids mapped to Bioguide', async () => {
+    const res = await request(app()).get('/api/bills/117-hr-4346/votes');
+    expect(res.status).toBe(200);
+    const votes = res.body.votes as RollCall[];
+    expect(votes.map((v) => `${v.chamber} ${v.roll}`)).toEqual(['House 239', 'Senate 271', 'House 404']);
+    const senate = votes[1]!;
+    expect(senate.overall).toMatchObject({ yea: 64, nay: 33 });
+    expect(senate.members.filter((m) => /^[A-Z]\d{6}$/.test(m.id)).length).toBeGreaterThan(90);
+    expect(votes[2]!.overall).toMatchObject({ yea: 243, nay: 187 });
+  });
+});
+
+describe('rules', () => {
+  it('counts Federal Register documents citing the Inflation Reduction Act', async () => {
+    const res = await request(app()).get('/api/bills/117-hr-5376/rules');
+    const rules = res.body.rules as RulesReport;
+    expect(rules).toMatchObject({ law: '117-169', mentions: 157 });
+    expect(rules.finalRules).toBeGreaterThan(0);
+    expect(rules.rules.length).toBeGreaterThan(0);
+  });
+
+  it('returns no rules for a bill that did not become law', async () => {
+    const res = await request(app()).get('/api/bills/118-hr-7521/rules');
+    expect(res.body).toEqual({ billId: '118-hr-7521', rules: null });
+  });
+});
+
+describe('lobbying firms and organisations', () => {
+  it('sums a firm’s LD-203 contributions for a year by payee', async () => {
+    const res = await request(app()).get('/api/registrants/32098/contributions?year=2024');
+    const s = res.body as Ld203Summary;
+    expect(s.registrant).toMatch(/K&L Gates/i);
+    expect(s.contributions).toBe(2724);
+    expect(s.payees[0]!.total).toBeGreaterThanOrEqual(s.payees[1]!.total);
+    expect(s.complete).toBe(true);
+  });
+
+  it('rejects a year before LD-203 existed', async () => {
+    expect((await request(app()).get('/api/registrants/32098/contributions?year=2001')).status).toBe(400);
+  });
+
+  it('finds an organisation and profiles what it lobbied on', async () => {
+    const hits = (await request(app()).get('/api/orgs?q=bytedance')).body.hits;
+    expect(hits[0].name).toBe('Bytedance Inc.');
+    const p = (await request(app()).get('/api/orgs/profile?name=BYTEDANCE%20INC.&from=2023&to=2024')).body as OrgProfile;
+    expect(p.years).toEqual([2024, 2023]);
+    expect(p.filingCount).toBe(27);
+    expect(p.bills.find((b) => b.id === '118-hr-7521')?.title).toMatch(/Foreign Adversary/i);
+  });
+});
+
+describe('members', () => {
+  it('finds members by name', async () => {
+    const res = await request(app()).get('/api/members?q=stefanik');
+    expect(res.body.hits[0]).toMatchObject({ bioguide: 'S001196', chamber: 'House', state: 'NY' });
+  });
+
+  it('profiles a member with committees, sponsored bills and the committees that gave to the campaign', async () => {
+    const res = await request(app()).get('/api/members/K000391');
+    const m = res.body as MemberProfile;
+    expect(m.name).toBe('Raja Krishnamoorthi');
+    expect(m.committees.length).toBeGreaterThan(0);
+    expect(m.money.totals.length).toBeGreaterThan(0);
+    expect(m.money.gifts.length).toBeGreaterThan(0);
+    expect(m.money.gifts[0]!.total).toBeGreaterThanOrEqual(m.money.gifts.at(-1)!.total);
+  });
+
+  it('answers 404 for an unknown or malformed id', async () => {
+    expect((await request(app()).get('/api/members/Z999999')).status).toBe(404);
+    expect((await request(app()).get('/api/members/robert')).status).toBe(404);
+  });
+});
