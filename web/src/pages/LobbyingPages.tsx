@@ -283,7 +283,7 @@ export function FirmPage() {
   const years = yrs.state === 'ok' ? yrs.data.years : null;
   return (
     <div className="wrap">
-      <header className="bill-head member-head">
+      <header className="bill-head member-head firm-head">
         <p className="cit">
           <span className="roundel r-money" aria-hidden="true">
             $
@@ -295,14 +295,26 @@ export function FirmPage() {
           Twice a year every registered lobbying firm, and each of its lobbyists, files an LD-203 report listing the
           contributions they made to candidates, PACs and events honouring members of Congress.
         </p>
-        <div className="filters" role="group" aria-label="Year">
-          {(years ? years.map((y) => y.year) : [year]).map((y) => (
-            <button key={y} type="button" className="chip" aria-pressed={y === year} onClick={() => setParams({ year: String(y) }, { replace: true })}>
-              {y}
-            </button>
-          ))}
-          {years && <span className="section-sub">Years with reports, of the last eight</span>}
+        <div className="filters year-row" role="group" aria-label="Year">
+          {/* The last eight years are always drawn, so the row keeps its shape; a year with no reports is greyed. */}
+          {[...Array.from({ length: 8 }, (_, i) => THIS_YEAR - i), ...(year < THIS_YEAR - 7 ? [year] : [])].map((y) => {
+            const empty = years !== null && !years.some((x) => x.year === y);
+            return (
+              <button
+                key={y}
+                type="button"
+                className="chip"
+                aria-pressed={y === year}
+                disabled={empty && y !== year}
+                title={empty ? `No contribution reports for ${y}` : undefined}
+                onClick={() => setParams({ year: String(y) }, { replace: true })}
+              >
+                {y}
+              </button>
+            );
+          })}
         </div>
+        <p className="section-sub">A year in grey has no contribution reports from this firm.</p>
       </header>
       {r.state === 'loading' ? (
         <Loading what={`Reading the firm’s ${year} contribution reports at lda.gov…`} reserve={700} />

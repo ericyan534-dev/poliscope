@@ -2753,3 +2753,19 @@ details.state-list[open] summary {
     min-height: 330px;
   }
 }
+
+/* A firm's name and its year chips arrive after the page opens; their space is held so nothing below moves. */
+.firm-head h1 {
+  min-height: 2.4em;
+}
+.firm-head .year-row {
+  min-height: 44px;
+}
+@media (max-width: 720px) {
+  .firm-head h1 {
+    min-height: 3.6em;
+  }
+  .firm-head .year-row {
+    min-height: 96px;
+  }
+}
