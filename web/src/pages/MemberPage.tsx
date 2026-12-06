@@ -423,7 +423,9 @@ function Laws({ p }: { p: MemberProfile }) {
         {laws.slice(0, 8).map((b) => (
           <li key={b.id}>
             <Link to={`/bill/${b.id}`}>
-              <strong>{b.citation}</strong>, {ordinal(b.congress)} Congress
+              <span>
+                <strong>{b.citation}</strong>, {ordinal(b.congress)} Congress
+              </span>
               <span className="title-line">{clip(b.title, 120)}</span>
             </Link>
           </li>

@@ -1699,7 +1699,7 @@ table.ledger {
 }
 .ledger .sub {
   display: block;
-  font-size: var(--t-13);
+  font-size: var(--t-15);
   color: var(--ink-2);
 }
 .show-all {
@@ -2213,7 +2213,7 @@ table.ledger {
   font-variant-numeric: tabular-nums;
 }
 .titles-note .sub {
-  font-size: var(--t-13);
+  font-size: var(--t-15);
   color: var(--ink-2);
   font-weight: 400;
 }
@@ -2546,7 +2546,9 @@ table.ledger {
   }
   /* Links that are the way on get a 44 px tall target; links inside a sentence keep their line. */
   .plain-list a,
-  .ledger a,
+  table.ledger td a,
+  table.ledger th a,
+  .bill-meta a,
   .link-row a,
   .crs-list a,
   .station-committees a {
@@ -2705,4 +2707,8 @@ details.state-list[open] summary {
   max-width: 28rem;
   border: 1.5px dashed var(--rule);
   box-shadow: none;
+}
+
+.recent-card .meta.latest {
+  font-size: var(--t-15);
 }

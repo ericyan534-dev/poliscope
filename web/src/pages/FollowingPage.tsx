@@ -64,7 +64,7 @@ export function FollowingPage() {
             <span className="meta">
               Became law<strong className="moved"> · moved since you followed it</strong>
             </span>
-            <span className="meta">Latest action, Aug 16, 2022: Became Public Law No: 117-169.</span>
+            <span className="meta latest">Latest action, Aug 16, 2022: Became Public Law No: 117-169.</span>
           </div>
         </section>
       ) : (
@@ -83,7 +83,7 @@ export function FollowingPage() {
                   )}
                 </span>
                 {latest[b.id] && (
-                  <span className="meta">
+                  <span className="meta latest">
                     Latest action, {longDate(latest[b.id]!.date)}: {latest[b.id]!.text}
                   </span>
                 )}
