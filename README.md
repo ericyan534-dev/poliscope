@@ -61,10 +61,14 @@ bill's history the way Boston draws its subway: as a line with stops.
 | Source | What PoliScope takes from it | Key |
 | --- | --- | --- |
 | [GovInfo](https://www.govinfo.gov/bulkdata/BILLSTATUS) | Bulk bill status files for the index; each bill's titles, summary, actions, votes, amendments and cosponsors; the XML of every published text, which PoliScope splits into sections and compares | none |
-| [Congress.gov API](https://api.congress.gov/) | The latest action on bills in the current Congress, newer than the daily bulk file | `CONGRESS_API_KEY`, `DEMO_KEY` by default |
+| [Congress.gov API](https://api.congress.gov/) | The latest action on bills in the current Congress; CRS reports and committee meetings that name a bill | `DATA_GOV_API_KEY` in a header, `DEMO_KEY` by default |
 | [Senate lobbying disclosures](https://lda.gov/api/v1/) | LD-2 reports whose issue descriptions name the bill, grouped by client, each linked to the filing | `LDA_API_KEY`, optional |
-| [FEC](https://api.open.fec.gov/developers/) | The sponsor's campaign totals from OpenFEC, and every member's from the FEC's bulk candidate summaries | `FEC_API_KEY`, `DEMO_KEY` by default |
-| [congress-legislators](https://github.com/unitedstates/congress-legislators) | The map from each member's Bioguide id to their FEC candidate ids | none |
+| [FEC](https://api.open.fec.gov/developers/) | The sponsor's campaign totals from OpenFEC; every member's totals and the committees that gave to each campaign from the FEC's bulk files | `DATA_GOV_API_KEY` in a header, `DEMO_KEY` by default |
+| [congress-legislators](https://github.com/unitedstates/congress-legislators) | Members' terms and ids (Bioguide, Senate LIS, FEC) and current committee rosters | none |
+| [House Clerk](https://clerk.house.gov/Votes) and [Senate](https://www.senate.gov/legislative/votes_new.htm) roll calls | Each decisive roll call on a bill, with every member's vote, read from the chamber's own XML | none |
+| [Voteview](https://voteview.com/data) | Every member's votes on passing bills and resolutions since 2013, compiled from the House Clerk's and Senate's records; each vote links back to the chamber's page. No Voteview scores are used | none |
+| [Federal Register API](https://www.federalregister.gov/developers/documentation/api/v1) | Rules and notices that contain a public law's number | none |
+| [Census Bureau geocoder](https://geocoding.geo.census.gov/geocoder/) | The 119th Congress district for an address a visitor types; the address is kept nowhere | none |
 
 Answers are written by a language model from these records only; set `GEMINI_API_KEY` to turn that on. Without it,
 PoliScope composes each answer straight from the record.
