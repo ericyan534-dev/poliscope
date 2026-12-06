@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { STATES, stateCode } from '../../../shared/states.ts';
 import { api, type MemberHit } from '../api.ts';
+import { FindForm } from '../components/FindForm.tsx';
 import { Failure, Loading, useLoad } from '../components/Load.tsx';
 import { ordinal } from '../lib/format.ts';
 
@@ -14,8 +14,6 @@ function seatLine(m: MemberHit): string {
 export function MembersPage() {
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
-  const [text, setText] = useState(q);
-  useEffect(() => setText(q), [q]);
   return (
     <div className="wrap find">
       <header className="find-head">
@@ -24,35 +22,13 @@ export function MembersPage() {
           Type your state to see who represents it today, or a name to find any member who has served since 2013. Each
           member’s page lists the bills they sponsored, their committees and the money behind their campaigns.
         </p>
-        <form
-          className="find-form"
-          role="search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (text.trim().length >= 2) setParams({ q: text.trim() });
-          }}
-        >
-          <label htmlFor="member-q" className="sr-only">
-            State or name
-          </label>
-          <input
-            id="member-q"
-            type="search"
-            list="state-names"
-            placeholder="Massachusetts, or a name such as Warren"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            autoComplete="off"
-          />
-          <datalist id="state-names">
+        <FindForm key={q} id="member-q" label="State or name" placeholder="Massachusetts, or a name such as Warren" initial={q} onFind={(v) => setParams({ q: v })}>
+          <datalist id="member-q-list">
             {Object.values(STATES).map((s) => (
               <option key={s} value={s} />
             ))}
           </datalist>
-          <button className="btn" type="submit">
-            Find
-          </button>
-        </form>
+        </FindForm>
       </header>
       {q ? <Results q={q} /> : <StatePicker />}
     </div>

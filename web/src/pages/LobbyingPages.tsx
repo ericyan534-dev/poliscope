@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import type { OrgProfile } from '../../../shared/types.ts';
 import { api } from '../api.ts';
+import { FindForm } from '../components/FindForm.tsx';
 import { Failure, Loading, useLoad } from '../components/Load.tsx';
 import { money } from '../lib/format.ts';
 
@@ -11,8 +11,6 @@ const THIS_YEAR = new Date().getFullYear();
 export function LobbyingPage() {
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
-  const [text, setText] = useState(q);
-  useEffect(() => setText(q), [q]);
   return (
     <div className="wrap find">
       <header className="find-head">
@@ -21,29 +19,14 @@ export function LobbyingPage() {
           Look up a company, trade group or union by name. Its page shows what it lobbied on each year from the reports filed
           under the Lobbying Disclosure Act since 1999, the bills those reports name and the firms it hired.
         </p>
-        <form
-          className="find-form"
-          role="search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (text.trim().length >= 2) setParams({ q: text.trim() });
-          }}
-        >
-          <label htmlFor="org-q" className="sr-only">
-            Organisation name
-          </label>
-          <input
-            id="org-q"
-            type="search"
-            placeholder="An organisation, such as Pfizer or National Rifle Association"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            autoComplete="off"
-          />
-          <button className="btn" type="submit">
-            Find
-          </button>
-        </form>
+        <FindForm
+          key={q}
+          id="org-q"
+          label="Organisation name"
+          placeholder="An organisation, such as Pfizer or National Rifle Association"
+          initial={q}
+          onFind={(v) => setParams({ q: v })}
+        />
       </header>
       {q ? (
         <OrgResults q={q} />
