@@ -2,6 +2,7 @@
 import { XMLParser } from 'fast-xml-parser';
 import type { Action, RollCall, RollCallMember } from '../../shared/types.ts';
 import { getText } from '../lib/http.ts';
+import { LATE, within } from './lda.ts';
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -121,7 +122,7 @@ export async function fetchRollCall(url: string): Promise<RollCall | null> {
 }
 
 /** The bill's passage-type roll calls (at most six), with each member's vote. Procedural motions are left out. */
-export async function decisiveVotes(actions: Action[]): Promise<RollCall[]> {
+export async function decisiveVotes(actions: Action[], budgetMs = 8_000): Promise<{ votes: RollCall[]; complete: boolean }> {
   const seen = new Set<string>();
   const picks = actions.filter((a) => {
     if (!a.vote || !DECISIVE.test(a.text) || /^Motion (to|by)|Cloture|to table|to commit|point of order/i.test(a.text)) return false;
@@ -130,6 +131,11 @@ export async function decisiveVotes(actions: Action[]): Promise<RollCall[]> {
     seen.add(k);
     return true;
   });
-  const votes = await Promise.all(picks.slice(-6).map((a) => fetchRollCall(a.vote!.url).catch(() => null)));
-  return votes.filter((v): v is RollCall => v !== null);
+  const deadline = Date.now() + budgetMs;
+  // Each roll call that arrives in time is shown; one still loading fills the cache for the next visit.
+  const results = await Promise.all(
+    picks.slice(-6).map((a) => within(fetchRollCall(a.vote!.url).catch(() => null), deadline)),
+  );
+  const late = results.some((r) => r === LATE);
+  return { votes: results.filter((v): v is RollCall => v !== null && v !== LATE), complete: !late };
 }

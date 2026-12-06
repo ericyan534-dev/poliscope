@@ -214,6 +214,32 @@ export async function lobbyingFor(
   return { filings: Array.from(seen.values()), years, reported, complete: pages.every((p) => p !== null) };
 }
 
+// ---------- Time budgets ----------
+
+export const LATE = Symbol('late');
+
+/** Resolves with the value, or with LATE once the deadline passes; the work itself carries on and fills the cache. */
+export function within<T>(work: Promise<T>, deadline: number): Promise<T | typeof LATE> {
+  const left = deadline - Date.now();
+  if (left <= 0) {
+    work.catch(() => undefined);
+    return Promise.resolve(LATE);
+  }
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(LATE), left);
+    work.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e: unknown) => {
+        clearTimeout(timer);
+        reject(e);
+      },
+    );
+  });
+}
+
 // ---------- LD-203 contribution reports ----------
 
 const ContributionReport = z.object({
@@ -296,7 +322,7 @@ export async function contributionYears(registrantId: number, apiKey: string | u
 }
 
 /** A registrant's LD-203 reports for one year (the firm's and each of its lobbyists'), within the time budget. */
-export async function contributionsFor(registrantId: number, year: number, apiKey: string | undefined, budgetMs = 12_000): Promise<Ld203Summary> {
+export async function contributionsFor(registrantId: number, year: number, apiKey: string | undefined, budgetMs = 8_000): Promise<Ld203Summary> {
   const deadline = Date.now() + budgetMs;
   const headers: Record<string, string> = apiKey ? { authorization: `Token ${apiKey}` } : {};
   const ttl = year < new Date().getUTCFullYear() ? 30 * 24 * 3600_000 : 24 * 3600_000;
@@ -309,7 +335,12 @@ export async function contributionsFor(registrantId: number, year: number, apiKe
       complete = false;
       break;
     }
-    const data: z.infer<typeof ContributionPage> = await getJson(url, ContributionPage, { ttlMs: ttl, timeoutMs: 15_000, headers, retries: 3 });
+    // A page still on its way when time runs out keeps loading into the cache for the next visit.
+    const data: z.infer<typeof ContributionPage> | typeof LATE = await within(getJson(url, ContributionPage, { ttlMs: ttl, timeoutMs: 15_000, headers, retries: 3 }), deadline);
+    if (data === LATE) {
+      complete = false;
+      break;
+    }
     reports.push(...data.results);
     name ||= data.results[0]?.registrant.name ?? '';
     url = data.next && new URL(data.next).host === 'lda.gov' ? data.next : null;
@@ -379,7 +410,11 @@ export async function orgProfile(name: string, years: number[], apiKey: string |
           complete = false;
           return;
         }
-        const data: z.infer<typeof Page> = await getJson(url, Page, { ttlMs: ttl, timeoutMs: 15_000, headers, retries: 3 });
+        const data: z.infer<typeof Page> | typeof LATE = await within(getJson(url, Page, { ttlMs: ttl, timeoutMs: 15_000, headers, retries: 3 }), deadline);
+        if (data === LATE) {
+          complete = false;
+          return;
+        }
         filings.push(...data.results.filter((f) => f.client.name.trim().toUpperCase() === name.trim().toUpperCase()));
         url = data.next && new URL(data.next).host === 'lda.gov' ? data.next : null;
       }

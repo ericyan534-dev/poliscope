@@ -30,7 +30,7 @@ export function MemberPage() {
   if (m.state === 'error') {
     return (
       <div className="wrap empty">
-        <Failure message={m.message} />
+        <Failure message={m.message} onRetry={m.retry} />
         <Link to="/members">Find a member</Link>
       </div>
     );
@@ -100,6 +100,8 @@ function Sponsored({ p }: { p: MemberProfile }) {
   // Bills first: commemorative resolutions would otherwise bury the member's legislation.
   const [kind, setKind] = useState<Kind>('bills');
   const [moreAreas, setMoreAreas] = useState(false);
+  // Ten first, so the next section's heading is a few swipes away; the rest one tap away.
+  const [opened, setOpened] = useState(false);
   const [area, setArea] = useState<string | null>(null);
   const [pages, setPages] = useState(1);
   const first = useLoad((sig) => api.sponsored(p.bioguide, kind, area, 0, sig), [p.bioguide, kind, area ?? '']);
@@ -108,6 +110,7 @@ function Sponsored({ p }: { p: MemberProfile }) {
     setKind(k);
     setArea(a);
     setPages(1);
+    setOpened(false);
   };
   return (
     <section className="panel" aria-labelledby="sponsored-title">
@@ -160,7 +163,7 @@ function Sponsored({ p }: { p: MemberProfile }) {
           {first.state === 'loading' ? (
             <Loading what="Reading the member’s bills…" />
           ) : first.state === 'error' ? (
-            <Failure message={first.message} />
+            <Failure message={first.message} onRetry={first.retry} />
           ) : (
             <>
               <p className="section-sub" aria-live="polite">
@@ -168,14 +171,19 @@ function Sponsored({ p }: { p: MemberProfile }) {
                 {area ? ` in ${area}` : ''}, those furthest along first.
               </p>
               <ul className="bill-list">
-                {first.data.bills.map((b) => (
+                {(opened ? first.data.bills : first.data.bills.slice(0, 10)).map((b) => (
                   <BillCard key={b.id} b={b} />
                 ))}
                 {Array.from({ length: pages - 1 }, (_, i) => (
                   <MorePage key={i + 1} id={p.bioguide} kind={kind} area={area} page={i + 1} />
                 ))}
               </ul>
-              {pages * first.data.pageSize < first.data.total && (
+              {!opened && first.data.total > 10 && (
+                <button type="button" className="chip show-all" onClick={() => setOpened(true)}>
+                  Show all {num(first.data.total)}
+                </button>
+              )}
+              {opened && pages * first.data.pageSize < first.data.total && (
                 <button type="button" className="chip show-all" onClick={() => setPages((n) => n + 1)}>
                   Show the next {Math.min(first.data.pageSize, first.data.total - pages * first.data.pageSize)} of{' '}
                   {num(first.data.total)}
@@ -227,6 +235,7 @@ const FILTERS: { id: VoteFilter; label: string }[] = [
 function VotesCast({ p }: { p: MemberProfile }) {
   const [filter, setFilter] = useState<VoteFilter>('all');
   const [page, setPage] = useState(0);
+  const [opened, setOpened] = useState(false);
   const r = useLoad((sig) => api.memberVotes(p.bioguide, filter, page, sig), [p.bioguide, filter, String(page)]);
   const last = p.name.split(' ').at(-1);
   return (
@@ -235,7 +244,7 @@ function VotesCast({ p }: { p: MemberProfile }) {
       {r.state === 'loading' ? (
         <Loading what="Reading the roll calls…" />
       ) : r.state === 'error' ? (
-        <Failure message={r.message} />
+        <Failure message={r.message} onRetry={r.retry} />
       ) : !r.data.available ? (
         <p className="law-text">The roll-call index is still being built.</p>
       ) : r.data.counts.all === 0 ? (
@@ -284,7 +293,7 @@ function VotesCast({ p }: { p: MemberProfile }) {
                 </tr>
               </thead>
               <tbody>
-                {r.data.votes.map((v) => (
+                {(opened ? r.data.votes : r.data.votes.slice(0, 10)).map((v) => (
                   <tr key={`${v.chamber}-${v.date}-${v.roll}`}>
                     <td className="nowrap">{longDate(v.date)}</td>
                     <td>
@@ -313,12 +322,17 @@ function VotesCast({ p }: { p: MemberProfile }) {
               </tbody>
             </table>
           </div>
-          <Pager
+          {!opened && r.data.votes.length > 10 && (
+            <button type="button" className="chip show-all" onClick={() => setOpened(true)}>
+              Show all {num(filter === 'all' ? r.data.counts.all : r.data.counts[filter])} votes
+            </button>
+          )}
+          {opened && <Pager
             page={page}
             total={filter === 'all' ? r.data.counts.all : r.data.counts[filter]}
             size={r.data.pageSize}
             onPage={setPage}
-          />
+          />}
         </>
       )}
     </section>
@@ -386,7 +400,7 @@ function TermLine({ p }: { p: MemberProfile }) {
   if (terms.length === 0) return null;
   const today = new Date().toISOString().slice(0, 10);
   return (
-    <ol className="term-line" aria-label="Terms served since 2003">
+    <ol className={`term-line${terms.length > 4 ? ' stacked' : ''}`} aria-label="Terms served since 2003">
       {terms.map((t) => {
         const current = p.current && t.start <= today && t.end >= today;
         return (

@@ -9,7 +9,7 @@ import { contributionsFor, contributionYears, orgProfile, searchClients } from '
 const key = process.env.LDA_API_KEY || undefined;
 for (const id of ['117-hr-5376', '118-hr-7521', '117-hr-4346']) {
   const bill = await fetchBill(parseBillId(id)!);
-  const votes = await decisiveVotes(bill.actions);
+  const { votes } = await decisiveVotes(bill.actions, 60_000);
   process.stdout.write(`${id}: ${votes.length} roll calls\n`);
   if (bill.law) process.stdout.write(`  rules: ${(await rulesForLaw(bill.law)).mentions}\n`);
 }

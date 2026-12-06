@@ -92,6 +92,15 @@ export class ApiError extends Error {
   }
 }
 
+/** The public source behind an API path, in the words a reader knows. */
+function sourceOf(path: string): string {
+  if (/\/registrants\/|\/orgs|\/influence/.test(path)) return 'The Senate lobbying database (lda.gov)';
+  if (/\/votes/.test(path)) return 'The House Clerk’s or the Senate’s vote records';
+  if (/\/rules/.test(path)) return 'The Federal Register';
+  if (/\/compare|\/diff|\/versions|\/bills\//.test(path)) return 'GovInfo';
+  return 'A public source';
+}
+
 async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   let res: Response;
   try {
@@ -102,7 +111,13 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   }
   const body = (await res.json().catch(() => null)) as { error?: { code: string; message: string } } | null;
   if (!res.ok) {
-    throw new ApiError(body?.error?.code ?? 'internal', body?.error?.message ?? 'Something went wrong. Please try again.');
+    // A gateway timeout or a bad gateway means a source behind PoliScope was too slow, not the visitor's request.
+    const slow = res.status === 502 || res.status === 504 || res.status === 524;
+    throw new ApiError(
+      body?.error?.code ?? (slow ? 'upstream' : 'internal'),
+      body?.error?.message ??
+        (slow ? `${sourceOf(path)} did not answer in time. Your other results stay on the page.` : 'Something went wrong on PoliScope’s side.'),
+    );
   }
   return body as T;
 }
@@ -121,7 +136,7 @@ export const api = {
     ),
   search: (q: string, signal?: AbortSignal) =>
     getJson<{ hits: (BillSummary & { why: string })[] }>(`/api/search?q=${encodeURIComponent(q)}`, signal),
-  votes: (id: string, signal?: AbortSignal) => getJson<{ billId: string; votes: RollCall[] }>(`/api/bills/${id}/votes`, signal),
+  votes: (id: string, signal?: AbortSignal) => getJson<{ billId: string; votes: RollCall[]; complete: boolean }>(`/api/bills/${id}/votes`, signal),
   meetings: (id: string, signal?: AbortSignal) =>
     getJson<{ billId: string; available: boolean; meetings: MeetingItem[] }>(`/api/bills/${id}/meetings`, signal),
   crs: (id: string, signal?: AbortSignal) =>

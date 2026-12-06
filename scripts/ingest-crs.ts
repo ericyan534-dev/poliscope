@@ -15,6 +15,8 @@ function arg(name: string, fallback: string): string {
 const corpusPath = arg('corpus', 'data/corpus.sqlite');
 const dir = join(arg('bulk', 'data/bulk'), 'crs');
 const concurrency = Number(arg('concurrency', '3'));
+// --link-only writes the tables from what is already on disk, so a partial load can ship while the rest fills in.
+const linkOnly = process.argv.includes('--link-only');
 const key = process.env.DATA_GOV_API_KEY;
 const log = (msg: string) => process.stdout.write(`${new Date().toISOString().slice(11, 19)} ${msg}\n`);
 
@@ -85,8 +87,9 @@ export function materialRef(m: NonNullable<Detail['relatedMaterials']>[number]):
 async function main(): Promise<void> {
   if (!key) throw new Error('DATA_GOV_API_KEY is not set.');
   mkdirSync(dir, { recursive: true });
-  const list: ListItem[] = [];
-  for (let offset = 0; ; offset += 250) {
+  const listPath = join(dir, '_list.json');
+  const list: ListItem[] = linkOnly && existsSync(listPath) ? (JSON.parse(readFileSync(listPath, 'utf8')) as ListItem[]) : [];
+  for (let offset = 0; !linkOnly; offset += 250) {
     const page = (await get(`https://api.congress.gov/v3/crsreport?format=json&limit=250&offset=${offset}`)) as {
       CRSReports: ListItem[];
     } | null;
@@ -96,6 +99,7 @@ async function main(): Promise<void> {
     if (items.length < 250) break;
   }
   log(`${list.length} reports listed`);
+  if (!linkOnly) writeFileSync(listPath, JSON.stringify(list));
 
   const todo = list.filter((r) => {
     const p = join(dir, `${r.id}.json`);
@@ -103,6 +107,9 @@ async function main(): Promise<void> {
     const had = JSON.parse(readFileSync(p, 'utf8')) as Detail;
     return (had.updateDate ?? '') < r.updateDate;
   });
+  // Newest first, so the reports a visitor is most likely to want arrive first and coverage grows back in time.
+  todo.sort((a, b) => b.updateDate.localeCompare(a.updateDate));
+  if (linkOnly) todo.length = 0;
   log(`${todo.length} to fetch`);
   let done = 0;
   const workers = Array.from({ length: concurrency }, async () => {
@@ -163,6 +170,12 @@ async function main(): Promise<void> {
     }
   })();
   db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run('crs_built_at', new Date().toISOString());
+  // Coverage: every report updated after the newest one still missing is in; null when nothing is missing.
+  const missing = list.filter((r) => !existsSync(join(dir, `${r.id}.json`))).map((r) => r.updateDate).sort().reverse();
+  db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run(
+    'crs_coverage',
+    JSON.stringify({ listed: list.length, fetched: list.length - missing.length, completeAfter: missing[0]?.slice(0, 10) ?? null }),
+  );
   db.exec('ANALYZE');
   db.close();
   log(`done: ${reports} reports name ${links} indexed bills`);

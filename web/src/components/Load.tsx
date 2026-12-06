@@ -4,9 +4,11 @@ import { ApiError } from '../api.ts';
 export type Load<T> = { state: 'loading' } | { state: 'ok'; data: T } | { state: 'error'; message: string };
 
 /** Loads data for a set of keys; a result for older keys reads as loading, so nothing stale shows. */
-export function useLoad<T>(fn: (signal: AbortSignal) => Promise<T>, deps: string[]): Load<T> {
-  const key = deps.join('|');
+export function useLoad<T>(fn: (signal: AbortSignal) => Promise<T>, deps: string[]): Load<T> & { retry: () => void } {
+  const [attempt, setAttempt] = useState(0);
+  const key = `${deps.join('|')}#${attempt}`;
   const [s, setS] = useState<{ key: string; value: Load<T> } | null>(null);
+  const retry = () => setAttempt((n) => n + 1);
   useEffect(() => {
     const c = new AbortController();
     fn(c.signal).then(
@@ -21,16 +23,21 @@ export function useLoad<T>(fn: (signal: AbortSignal) => Promise<T>, deps: string
     // fn closes over the same keys that make up `key`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  return s && s.key === key ? s.value : { state: 'loading' };
+  return { ...(s && s.key === key ? s.value : { state: 'loading' as const }), retry };
 }
 
-export function Failure({ message }: { message: string }) {
+/** A part that could not load says why, keeps the rest of the page, and offers to try that part again. */
+export function Failure({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <div className="error" role="alert">
       <span className="bullet fill c-pres" aria-hidden="true" />
       <span>
-        <strong>This part could not load.</strong>
-        {message}
+        <strong>This part could not load.</strong> {message}
+        {onRetry && (
+          <button type="button" className="chip retry" onClick={onRetry}>
+            Try again
+          </button>
+        )}
       </span>
     </div>
   );

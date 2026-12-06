@@ -27,6 +27,8 @@
     // CHANGE namespace_id: it must be unique in the Cloudflare account, see README.
     { "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }
   ],
+  // Complete answers from slow public sources, kept so a page anyone has opened answers at once, even after a deploy.
+  "kv_namespaces": [{ "binding": "STORE", "id": "b59c431bae6e4cc288ded4e78aaab041" }],
   "durable_objects": { "bindings": [{ "name": "BUDGET", "class_name": "Budget" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Budget"] }],
   // Invocation logs would record request URLs. Only the guard's own counters are logged.

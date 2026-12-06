@@ -69,6 +69,8 @@ describe('lobbying firms and organisations', () => {
     expect(s.contributions).toBe(2724);
     expect(s.payees[0]!.total).toBeGreaterThanOrEqual(s.payees[1]!.total);
     expect(s.complete).toBe(true);
+    // A complete answer for a past year may be kept at the edge for 30 days.
+    expect(res.headers['x-store-ttl']).toBe(String(30 * 24 * 3600));
   });
 
   it('lists the years in which a firm filed LD-203 reports', async () => {

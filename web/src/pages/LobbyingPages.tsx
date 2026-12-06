@@ -47,7 +47,7 @@ export function LobbyingPage() {
 function OrgResults({ q }: { q: string }) {
   const r = useLoad((s) => api.orgs(q, s), [q]);
   if (r.state === 'loading') return <Loading what="Searching lobbying clients at lda.gov…" />;
-  if (r.state === 'error') return <Failure message={r.message} />;
+  if (r.state === 'error') return <Failure message={r.message} onRetry={r.retry} />;
   if (r.data.hits.length === 0) {
     return (
       <section className="panel">
@@ -125,15 +125,15 @@ export function OrgPage() {
       {r.state === 'loading' ? (
         <Loading what={`Reading every lobbying report filed for this client from ${from} to ${to}…`} />
       ) : r.state === 'error' ? (
-        <Failure message={r.message} />
+        <Failure message={r.message} onRetry={r.retry} />
       ) : (
-        <OrgBody p={r.data} />
+        <OrgBody p={r.data} onRetry={r.retry} />
       )}
     </div>
   );
 }
 
-function OrgBody({ p }: { p: OrgProfile }) {
+function OrgBody({ p, onRetry }: { p: OrgProfile; onRetry: () => void }) {
   if (p.filingCount === 0) {
     return (
       <section className="panel">
@@ -149,7 +149,12 @@ function OrgBody({ p }: { p: OrgProfile }) {
   return (
     <>
       {!p.complete && (
-        <p className="ledger-note">The lobbying database was slow, so this page shows the reports it returned in time.</p>
+        <p className="ledger-note">
+          lda.gov did not send every report in time, so this page shows the ones that arrived; the rest keep loading.{' '}
+          <button type="button" className="chip retry" onClick={onRetry}>
+            Load the rest
+          </button>
+        </p>
       )}
       <div className="overview">
         <section className="panel" aria-labelledby="bills-title">
@@ -298,7 +303,7 @@ export function FirmPage() {
       {r.state === 'loading' ? (
         <Loading what={`Reading the firm’s ${year} contribution reports at lda.gov…`} />
       ) : r.state === 'error' ? (
-        <Failure message={r.message} />
+        <Failure message={r.message} onRetry={r.retry} />
       ) : r.data.reports === 0 ? (
         <section className="panel">
           <h2>No reports for {year}</h2>
@@ -311,7 +316,12 @@ export function FirmPage() {
             {r.data.reportsWithContributions === 0
               ? `None of the firm’s ${num(r.data.reports)} reports for ${year} lists a contribution.`
               : `${num(r.data.reportsWithContributions)} of ${num(r.data.reports)} reports for ${year} list contributions. Together they list ${num(r.data.contributions)} contributions totalling ${money(r.data.total)}.`}
-            {r.data.complete ? '' : ' The database was slow, so this covers the reports it returned in time.'}
+            {r.data.complete ? '' : ' lda.gov did not send every report in time, so this covers the ones that arrived.'}
+            {!r.data.complete && (
+              <button type="button" className="chip retry" onClick={r.retry}>
+                Load the rest
+              </button>
+            )}
           </p>
           {r.data.payees.length > 0 && (
             <div className="table-wrap">

@@ -140,7 +140,7 @@ function Results({ q }: { q: string }) {
   const r = useLoad((s) => api.members(q, s), [q]);
   const state = stateCode(q);
   if (r.state === 'loading') return <Loading what="Looking up members…" />;
-  if (r.state === 'error') return <Failure message={r.message} />;
+  if (r.state === 'error') return <Failure message={r.message} onRetry={r.retry} />;
   const hits = r.data.hits;
   if (hits.length === 0) {
     return (

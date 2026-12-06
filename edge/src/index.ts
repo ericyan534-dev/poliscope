@@ -7,6 +7,8 @@ export interface Env {
   BACKEND_ORIGIN: string;
   EDGE_SECRET: string; // secret
   ALLOW: string;
+  /** Optional: complete answers from slow sources, keyed by path and query. */
+  STORE?: KVNamespace;
   DAILY_BUDGET: string;
   MAX_BODY_BYTES: string;
   KILL_SWITCH: string;
@@ -148,13 +150,32 @@ async function guarded(request: Request, env: Env, url: URL): Promise<Response> 
     if (!allowed) return reject(429, "demo_budget_reached");
   }
 
-  // 7. Proxy. The status answer is cached at the edge for a minute.
+  // 7. A complete answer stored earlier is served at once.
+  const storeKey = method === "GET" && env.STORE ? `v1:${url.pathname}${url.search}` : null;
+  if (storeKey) {
+    const kept = await env.STORE!.get(storeKey).catch(() => null);
+    if (kept !== null) {
+      const response = new Response(kept, { status: 200, headers: { "content-type": "application/json; charset=utf-8", "x-served-from": "store" } });
+      return finish(response, false);
+    }
+  }
+
+  // 8. Proxy. The status answer is cached at the edge for a minute.
   if (!env.EDGE_SECRET || !env.BACKEND_ORIGIN) return reject(500, "edge_misconfigured");
   const upstreamRequest = proxyRequest(request, url, env, ip);
   try {
     const upstream = isStatus
       ? await fetch(upstreamRequest, { redirect: "manual", cf: { cacheEverything: true, cacheTtl: STATUS_TTL_SECONDS } })
       : await fetch(upstreamRequest, { redirect: "manual" });
+    // The backend marks a complete answer from a slow source with how long it may be kept.
+    const ttl = Number(upstream.headers.get("x-store-ttl"));
+    if (storeKey && upstream.status === 200 && Number.isFinite(ttl) && ttl >= 60) {
+      const body = await upstream.text();
+      await env.STORE!.put(storeKey, body, { expirationTtl: Math.min(ttl, 90 * 24 * 3600) }).catch(() => undefined);
+      const headers = new Headers(upstream.headers);
+      headers.delete("x-store-ttl");
+      return finish(new Response(body, { status: 200, headers }), false);
+    }
     return finish(upstream, isStatus);
   } catch {
     return reject(502, "backend_unreachable");

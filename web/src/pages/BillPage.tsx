@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Failure, Loading, useLoad } from '../components/Load.tsx';
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { BillDetail, ChangedSection, InfluenceReport, SectionDiff, VersionChange } from '../../../shared/types.ts';
@@ -34,6 +34,14 @@ export function BillPage() {
     }
   }, [loaded]);
 
+  // A link to a tab opens on that tab, not on the route map above it; the reader can scroll up to the route.
+  const scrolledFor = useRef('');
+  useEffect(() => {
+    if (!loaded || tab === 'record' || window.location.hash || scrolledFor.current === `${loaded.id}/${tab}`) return;
+    scrolledFor.current = `${loaded.id}/${tab}`;
+    document.querySelector('.tabs')?.scrollIntoView({ block: 'start' });
+  }, [loaded, tab]);
+
   if (bill.state === 'loading') {
     return (
       <div className="wrap" style={{ paddingTop: 32 }}>
@@ -44,7 +52,7 @@ export function BillPage() {
   if (bill.state === 'error') {
     return (
       <div className="wrap empty">
-        <Failure message={bill.message} />
+        <Failure message={bill.message} onRetry={bill.retry} />
         <Link to="/">Back to the question box</Link>
       </div>
     );
@@ -566,7 +574,7 @@ function Rules({ bill }: { bill: BillDetail }) {
       {r.state === 'loading' ? (
         <Loading what="Searching the Federal Register…" />
       ) : r.state === 'error' ? (
-        <Failure message={r.message} />
+        <Failure message={r.message} onRetry={r.retry} />
       ) : !r.data.rules || r.data.rules.mentions === 0 ? (
         <p className="law-text">The Federal Register has published no document that contains the words “Public Law {bill.law}”. Documents that
           name the law only as the {bill.title} would be missed by this search.</p>
@@ -624,8 +632,24 @@ function Rules({ bill }: { bill: BillDetail }) {
 function Votes({ bill }: { bill: BillDetail }) {
   const v = useLoad((s) => api.votes(bill.id, s), [bill.id]);
   if (v.state === 'loading') return <Loading what="Reading the roll calls from the House Clerk and the Senate…" />;
-  if (v.state === 'error') return <Failure message={v.message} />;
-  return <VotesList votes={v.data.votes} citation={bill.citation} />;
+  if (v.state === 'error') return <Failure message={v.message} onRetry={v.retry} />;
+  return (
+    <>
+      {!v.data.complete && v.data.votes.length > 0 && (
+        <p className="ledger-note">
+          Some roll calls had yet to arrive from the chambers’ records, so the ones below are those that did.{' '}
+          <button type="button" className="chip retry" onClick={v.retry}>
+            Load the rest
+          </button>
+        </p>
+      )}
+      {!v.data.complete && v.data.votes.length === 0 ? (
+        <Failure message="The House Clerk’s and the Senate’s vote records did not answer in time." onRetry={v.retry} />
+      ) : (
+        <VotesList votes={v.data.votes} citation={bill.citation} />
+      )}
+    </>
+  );
 }
 
 function SaveButton({ bill }: { bill: BillDetail }) {
@@ -759,7 +783,7 @@ function Comparison({ bill, from, to }: { bill: BillDetail; from: string; to: st
   const [text, setText] = useState('');
 
   if (cmp.state === 'loading') return <Loading what="Reading both texts from GovInfo and comparing them section by section…" />;
-  if (cmp.state === 'error') return <Failure message={cmp.message} />;
+  if (cmp.state === 'error') return <Failure message={cmp.message} onRetry={cmp.retry} />;
   const c: VersionChange = cmp.data;
   const list = c.sections.filter(
     (s) =>
@@ -906,7 +930,7 @@ function DiffView({ billId, from, to, sectionKey }: { billId: string; from: stri
     return () => mq.removeEventListener('change', on);
   }, []);
   if (d.state === 'loading') return <div className="panel diff"><Loading what="Comparing the section word by word…" /></div>;
-  if (d.state === 'error') return <div className="panel diff"><Failure message={d.message} /></div>;
+  if (d.state === 'error') return <div className="panel diff"><Failure message={d.message} onRetry={d.retry} /></div>;
   const diff: SectionDiff = d.data;
   const left = diff.ops.filter((o) => o.op !== 'ins');
   const right = diff.ops.filter((o) => o.op !== 'del');
@@ -960,7 +984,7 @@ function Money({ bill }: { bill: BillDetail }) {
   const [allClients, setAllClients] = useState(false);
   const [allMembers, setAllMembers] = useState(false);
   if (inf.state === 'loading') return <Loading what="Searching Senate lobbying reports and FEC records…" />;
-  if (inf.state === 'error') return <Failure message={inf.message} />;
+  if (inf.state === 'error') return <Failure message={inf.message} onRetry={inf.retry} />;
   const r: InfluenceReport = inf.data;
   const l = r.lobbying;
   const clients = allClients ? l.clients : l.clients.slice(0, 10);
@@ -975,7 +999,7 @@ function Money({ bill }: { bill: BillDetail }) {
       <section className="panel" aria-labelledby="filings-title">
         <h2 id="filings-title">Every lobbying report that names {bill.citation}</h2>
         {!l.available ? (
-          <Failure message={l.note ?? 'The lobbying database did not answer.'} />
+          <Failure message={l.note ?? 'The Senate lobbying database (lda.gov) did not answer in time.'} onRetry={inf.retry} />
         ) : l.clients.length === 0 ? (
           <p className="law-text">
             None of the lobbying reports filed in {l.years.join(' or ')} name {bill.citation} in their issue descriptions.

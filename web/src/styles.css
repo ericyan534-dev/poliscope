@@ -2584,16 +2584,38 @@ table.ledger {
   margin: 14px 0 4px;
   padding: 0;
   display: flex;
-  flex-wrap: wrap;
-  row-gap: 14px;
+  max-width: 720px;
 }
 .term {
   position: relative;
   display: grid;
   grid-template-rows: 18px auto;
-  min-width: 8.5rem;
-  flex: 1 0 8.5rem;
-  max-width: 12rem;
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* More terms than fit on one line read as a column: one stop per row, the line running down the left. */
+.term-line.stacked {
+  flex-direction: column;
+  max-width: none;
+}
+.term-line.stacked .term {
+  grid-template-rows: none;
+  grid-template-columns: 18px minmax(0, 1fr);
+  column-gap: 12px;
+  min-height: 52px;
+}
+.term-line.stacked .term-track {
+  grid-row: 1;
+  grid-column: 1;
+  justify-self: center;
+  align-self: stretch;
+  width: 7px;
+  height: auto;
+}
+.term-line.stacked .term-label {
+  grid-row: 1;
+  grid-column: 2;
+  padding-top: 0;
 }
 .term-track {
   grid-row: 1;
@@ -2638,7 +2660,6 @@ table.ledger {
   border-radius: 16px;
   padding: 16px 22px;
   margin: 0 0 16px;
-  border-left: 6px solid var(--pres);
 }
 .laws-strip h2 {
   display: flex;
@@ -2711,4 +2732,9 @@ details.state-list[open] summary {
 
 .recent-card .meta.latest {
   font-size: var(--t-15);
+}
+
+.error .retry {
+  margin-left: 10px;
+  vertical-align: middle;
 }

@@ -293,14 +293,19 @@ export function createApp(cfg: AppConfig) {
   app.get(
     '/api/bills/:id/influence',
     withBill(async (_req, res, bill) => {
-      res.json(await influenceReport(cfg.corpus, bill, { ldaApiKey: cfg.keys.lda, fecApiKey: cfg.keys.fec }));
+      const report = await influenceReport(cfg.corpus, bill, { ldaApiKey: cfg.keys.lda, fecApiKey: cfg.keys.fec });
+      // Lobbying on a finished Congress's bill still changes as late reports arrive, so a day at most.
+      if (report.lobbying.available && report.lobbying.complete) storeFor(res, DAY_S);
+      res.json(report);
     }),
   );
 
   app.get(
     '/api/bills/:id/votes',
     withBill(async (_req, res, bill) => {
-      const votes = await decisiveVotes(bill.actions);
+      const { votes, complete } = await decisiveVotes(bill.actions);
+      // A finished Congress's roll calls never change.
+      if (complete) storeFor(res, bill.congress < 119 ? 90 * DAY_S : DAY_S);
       // Senate roll calls name senators by LIS id; link them to Bioguide ids where the index knows them.
       const lis = votes.filter((v) => v.chamber === 'Senate').flatMap((v) => v.members.map((m) => m.id));
       const map = cfg.corpus.bioguideByLis(Array.from(new Set(lis)));
@@ -310,6 +315,7 @@ export function createApp(cfg: AppConfig) {
       res.json({
         billId: bill.id,
         votes: mapped.map((v) => ({ ...v, members: v.members.map((m) => ({ ...m, name: names.get(m.id) ?? m.name })) })),
+        complete,
       });
     }),
   );
@@ -349,7 +355,9 @@ export function createApp(cfg: AppConfig) {
       return;
     }
     try {
-      res.json({ years: await contributionYears(id, cfg.keys.lda) });
+      const years = await contributionYears(id, cfg.keys.lda);
+      storeFor(res, DAY_S);
+      res.json({ years });
     } catch (err) {
       next(err);
     }
@@ -364,6 +372,7 @@ export function createApp(cfg: AppConfig) {
     }
     try {
       const s = await contributionsFor(id, year, cfg.keys.lda);
+      if (s.complete) storeFor(res, year < new Date().getUTCFullYear() ? 30 * DAY_S : DAY_S);
       // Link an honoree to the member's page when the filing names the member in full.
       res.json({
         ...s,
@@ -398,9 +407,10 @@ export function createApp(cfg: AppConfig) {
     }
     try {
       const years = Array.from({ length: Math.min(6, to - from + 1) }, (_, i) => to - i);
-      const profile = summariseOrg(await orgProfile(name, years, cfg.keys.lda));
+      const profile = summariseOrg(await orgProfile(name, years, cfg.keys.lda, 8_000));
       // Name each bill the filings mention when the index holds it.
       const bills = mergeBills(profile.bills.map((b) => resolveMention(cfg.corpus, b)));
+      if (profile.complete) storeFor(res, 7 * DAY_S);
       res.json({ ...profile, bills });
     } catch (err) {
       next(err);
@@ -552,6 +562,13 @@ export function createApp(cfg: AppConfig) {
 
   return app;
 }
+
+/** Marks a complete answer from a slow public source so the edge may keep it for this many seconds. */
+function storeFor(res: Response, seconds: number): void {
+  res.setHeader('x-store-ttl', String(Math.round(seconds)));
+}
+
+const DAY_S = 24 * 3600;
 
 const TITLE_STOP = new Set(['act', 'acts', 'bill', 'the', 'and', 'for', 'from', 'with', 'other', 'purposes', 'united', 'states', 'year', 'fiscal', 'national', 'american', 'americans', 'this', 'that', 'such']);
 

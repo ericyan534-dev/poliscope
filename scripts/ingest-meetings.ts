@@ -18,6 +18,8 @@ function arg(name: string, fallback: string): string {
 const corpusPath = arg('corpus', 'data/corpus.sqlite');
 const dir = join(arg('bulk', 'data/bulk'), 'meetings');
 const concurrency = Number(arg('concurrency', '3'));
+// --link-only writes the tables from what is already on disk, so a partial load can ship while the rest fills in.
+const linkOnly = process.argv.includes('--link-only');
 const key = process.env.DATA_GOV_API_KEY;
 const log = (msg: string) => process.stdout.write(`${new Date().toISOString().slice(11, 19)} ${msg}\n`);
 
@@ -84,8 +86,9 @@ async function main(): Promise<void> {
   mkdirSync(dir, { recursive: true });
   const db = new Database(corpusPath);
   const congresses = (db.prepare('SELECT DISTINCT congress FROM bills ORDER BY congress').all() as { congress: number }[]).map((r) => r.congress);
-  const list: ListItem[] = [];
-  for (const congress of congresses) {
+  const listPath = join(dir, '_list.json');
+  const list: ListItem[] = linkOnly && existsSync(listPath) ? (JSON.parse(readFileSync(listPath, 'utf8')) as ListItem[]) : [];
+  for (const congress of linkOnly ? [] : congresses) {
     let n = 0;
     for (let offset = 0; ; offset += 250) {
       const page = (await get(`https://api.congress.gov/v3/committee-meeting/${congress}?format=json&limit=250&offset=${offset}`)) as {
@@ -98,12 +101,16 @@ async function main(): Promise<void> {
     }
     log(`${congress}: ${n} meetings listed`);
   }
+  if (!linkOnly) writeFileSync(listPath, JSON.stringify(list));
   const fileOf = (m: { congress: number; chamber: string; eventId: string }) => join(dir, `${m.congress}-${m.chamber.toLowerCase()}-${m.eventId}.json`);
   const todo = list.filter((m) => {
     const p = fileOf(m);
     if (!existsSync(p)) return true;
     return ((JSON.parse(readFileSync(p, 'utf8')) as Detail).updateDate ?? '') < m.updateDate;
   });
+  // Newest Congress first, so recent hearings arrive first and coverage grows back in time.
+  todo.sort((a, b) => b.congress - a.congress || b.updateDate.localeCompare(a.updateDate));
+  if (linkOnly) todo.length = 0;
   log(`${todo.length} to fetch`);
   let done = 0;
   await Promise.all(
@@ -155,6 +162,14 @@ async function main(): Promise<void> {
     }
   })();
   db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run('meetings_built_at', new Date().toISOString());
+  // Coverage per Congress: meetings listed and meetings whose details are in.
+  const coverage: Record<number, { listed: number; fetched: number }> = {};
+  for (const m of list) {
+    const c = (coverage[m.congress] ??= { listed: 0, fetched: 0 });
+    c.listed += 1;
+    if (existsSync(fileOf(m))) c.fetched += 1;
+  }
+  db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run('meetings_coverage', JSON.stringify(coverage));
   db.exec('ANALYZE');
   db.close();
   log(`done: ${meetings} meetings took up ${links} indexed bills`);
