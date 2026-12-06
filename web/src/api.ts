@@ -142,7 +142,7 @@ export const api = {
   meetings: (id: string, signal?: AbortSignal) =>
     getJson<{ billId: string; available: boolean; meetings: MeetingItem[]; coverage?: { fromYear: number | null; complete: boolean } }>(`/api/bills/${id}/meetings`, signal),
   crs: (id: string, signal?: AbortSignal) =>
-    getJson<{ billId: string; available: boolean; reports: CrsReportRow[]; coverage?: { completeAfter: string | null; complete: boolean } }>(`/api/bills/${id}/crs`, signal),
+    getJson<{ billId: string; available: boolean; reports: CrsReportRow[]; coverage?: { completeAfter: string | null; complete: boolean; listed: number; fetched: number } }>(`/api/bills/${id}/crs`, signal),
   rules: (id: string, signal?: AbortSignal) => getJson<{ billId: string; rules: RulesReport | null }>(`/api/bills/${id}/rules`, signal),
   members: (q: string, signal?: AbortSignal) => getJson<{ hits: MemberHit[] }>(`/api/members?q=${encodeURIComponent(q)}`, signal),
   member: (id: string, cycle: number | null, signal?: AbortSignal) =>

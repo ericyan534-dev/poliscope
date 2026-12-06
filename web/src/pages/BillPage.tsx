@@ -541,8 +541,8 @@ function Crs({ bill }: { bill: BillDetail }) {
       <p className="ledger-note">
         Reports by Congress’s own nonpartisan researchers that name {bill.citation}
         {bill.law ? ` or Pub. L. No. ${bill.law}` : ''}, latest first.
-        {r.data.coverage && !r.data.coverage.complete && r.data.coverage.completeAfter
-          ? ` Every report updated since ${longDate(r.data.coverage.completeAfter)} is in; older reports are still being added.`
+        {r.data.coverage && !r.data.coverage.complete && r.data.coverage.listed > 0
+          ? ` PoliScope has read ${num(r.data.coverage.fetched)} of the ${num(r.data.coverage.listed)} CRS reports so far; the rest are still being added, so more may appear here.`
           : ''}
       </p>
       <ul className="plain-list crs-list">

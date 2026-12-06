@@ -11,6 +11,6 @@ describe('coverage while loads run newest first', () => {
     set('meetings_coverage', { 119: { listed: 10, fetched: 10 }, 118: { listed: 8, fetched: 8 } });
     expect(meetingsCoverage(corpus)).toEqual({ fromYear: 2023, complete: true });
     set('crs_coverage', { listed: 100, fetched: 40, completeAfter: '2025-03-01' });
-    expect(crsCoverage(corpus)).toEqual({ completeAfter: '2025-03-01', complete: false });
+    expect(crsCoverage(corpus)).toEqual({ completeAfter: '2025-03-01', complete: false, listed: 100, fetched: 40 });
   });
 });

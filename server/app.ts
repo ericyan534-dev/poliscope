@@ -662,9 +662,9 @@ export function meetingsCoverage(corpus: Corpus): { fromYear: number | null; com
 }
 
 /** What the CRS data covers while it loads newest first: every report updated after this date is in. */
-export function crsCoverage(corpus: Corpus): { completeAfter: string | null; complete: boolean } {
+export function crsCoverage(corpus: Corpus): { completeAfter: string | null; complete: boolean; listed: number; fetched: number } {
   const raw = corpus.meta('crs_coverage');
-  if (!raw) return { completeAfter: null, complete: false };
+  if (!raw) return { completeAfter: null, complete: false, listed: 0, fetched: 0 };
   const c = JSON.parse(raw) as { listed: number; fetched: number; completeAfter: string | null };
-  return { completeAfter: c.completeAfter, complete: c.completeAfter === null };
+  return { completeAfter: c.completeAfter, complete: c.completeAfter === null, listed: c.listed, fetched: c.fetched };
 }
