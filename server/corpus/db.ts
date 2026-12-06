@@ -140,14 +140,18 @@ export class Corpus {
   private vectorCongress: Int16Array = new Int16Array(0);
   dims = 0;
 
-  constructor(readonly db: Database.Database) {
-    this.loadVectors();
+  constructor(
+    readonly db: Database.Database,
+    vectors: 'now' | 'later' = 'now',
+  ) {
+    if (vectors === 'now') this.loadVectors();
   }
 
-  static open(path: string, readonly = true): Corpus {
+  /** With `vectors: 'later'`, the caller loads them with loadVectors(); until then search is lexical only. */
+  static open(path: string, readonly = true, vectors: 'now' | 'later' = 'now'): Corpus {
     const db = new Database(path, { readonly, fileMustExist: readonly });
     if (!readonly) db.exec(SCHEMA);
-    return new Corpus(db);
+    return new Corpus(db, vectors);
   }
 
   loadVectors(): void {
