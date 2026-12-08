@@ -62,7 +62,7 @@ bill's history the way Boston draws its subway: as a line with stops.
 | Source | What PoliScope takes from it | Key |
 | --- | --- | --- |
 | [GovInfo](https://www.govinfo.gov/bulkdata/BILLSTATUS) | Bulk bill status files for the index; each bill's titles, summary, actions, votes, amendments and cosponsors; the XML of every published text, which PoliScope splits into sections and compares | none |
-| [Congress.gov API](https://api.congress.gov/) | The latest action on bills in the current Congress; CRS reports and committee meetings that name a bill | `DATA_GOV_API_KEY` in a header, `DEMO_KEY` by default |
+| [Congress.gov API](https://api.congress.gov/) | The latest action on bills in the current Congress; all 14,295 CRS reports, of which 9,259 name an indexed bill or law; every committee meeting from the 113th Congress (2013) on, more than 18,000, of which 3,287 hearings and markups took up an indexed bill | `DATA_GOV_API_KEY` in a header, `DEMO_KEY` by default |
 | [Senate lobbying disclosures](https://lda.gov/api/v1/) | LD-2 reports whose issue descriptions name the bill, grouped by client, each linked to the filing | `LDA_API_KEY`, optional |
 | [FEC](https://api.open.fec.gov/developers/) | The sponsor's campaign totals from OpenFEC; every member's totals and the committees that gave to each campaign from the FEC's bulk files | `DATA_GOV_API_KEY` in a header, `DEMO_KEY` by default |
 | [congress-legislators](https://github.com/unitedstates/congress-legislators) | Members' terms and ids (Bioguide, Senate LIS, FEC) and current committee rosters | none |
