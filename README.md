@@ -107,6 +107,19 @@ npm run dev:web                      # in a second terminal: http://localhost:45
 `npm run ingest` downloads GovInfo's bulk files and the FEC summaries, then builds `data/corpus.sqlite`. Copy
 `.env.example` to `.env` to add any of the keys above.
 
+CRS reports and committee meetings come from the Congress.gov API and load separately, onto an index that is already
+built:
+
+```sh
+npm run ingest:crs        # every CRS report and the bills and laws it names
+npm run ingest:meetings   # hearings and markups, and the bills each one took up
+```
+
+Both keep each fetched record under `data/bulk`, so a run that stops picks up where it left off, and a later run
+fetches only what is new or updated. Congress.gov answers these detail requests slowly: the first full load takes
+several hours at a polite pace. `-- --link-only` writes the tables from what is already on disk, so a partial load
+can be used while the rest arrives.
+
 ```sh
 npm test            # unit tests and the three journeys against recorded upstream responses
 npm run lint && npm run typecheck
