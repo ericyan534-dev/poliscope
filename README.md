@@ -132,7 +132,8 @@ npm run build && npm start
 including the route map (`web/src/components/RouteMap.tsx`) and the money flows drawn with d3-sankey. `shared/` holds
 the types both sides use, `scripts/` the ingest and the recorders for the featured journeys, `edge/` the Cloudflare
 Worker in front of the API, and `tests/` the suite with its recorded fixtures. The app runs on Fly.io from
-`Dockerfile` and `fly.toml`.
+`Dockerfile` and `fly.toml`. The image carries the index, so `data/corpus.sqlite` and `data/models` must be in the
+working copy when `fly deploy` builds it; the build stops if either is missing.
 
 ## Licence
 
