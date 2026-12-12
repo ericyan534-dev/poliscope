@@ -21,6 +21,11 @@ export function ExamplePage() {
   }, [slug]);
   const current = loaded && loaded.slug === slug ? loaded : null;
   const run = current?.run ?? null;
+  useEffect(() => {
+    if (!run) return;
+    document.getElementById("q0")?.focus({preventScroll:true});
+    window.scrollTo({top:0, behavior:"instant"});
+  }, [run]);
   const failed = current !== null && current.run === null;
 
   if (failed) {
@@ -48,6 +53,14 @@ export function ExamplePage() {
     );
   }
   const turns = run.turns.map((t) => replay(t.question, t.context ?? {}, t.events));
+  // This recorded comparison cites the second original twice. Keep both
+  // GovInfo links and send only the computed change to its two-text view.
+  if (run.slug === 'inflation-reduction-act') {
+    for (const turn of turns) {
+      turn.passages = turn.passages.map(p => p.kind === "change" && p.url.endsWith("117hr5376eas")
+        ? {...p, url: "/bill/117-hr-5376/changes?from=pcs&to=eas"} : p);
+    }
+  }
   return (
     <div className="wrap">
       <Thread key={slug} initialTurns={turns} />
