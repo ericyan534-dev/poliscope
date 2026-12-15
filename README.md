@@ -67,7 +67,7 @@ bill's history the way Boston draws its subway: as a line with stops.
 | [FEC](https://api.open.fec.gov/developers/) | The sponsor's campaign totals from OpenFEC; every member's totals and the committees that gave to each campaign from the FEC's bulk files | `DATA_GOV_API_KEY` in a header, `DEMO_KEY` by default |
 | [congress-legislators](https://github.com/unitedstates/congress-legislators) | Members' terms and ids (Bioguide, Senate LIS, FEC) and current committee rosters | none |
 | [House Clerk](https://clerk.house.gov/Votes) and [Senate](https://www.senate.gov/legislative/votes_new.htm) roll calls | Each decisive roll call on a bill, with every member's vote, read from the chamber's own XML | none |
-| [Voteview](https://voteview.com/data) | Every member's votes on passing bills and resolutions since 2013, compiled from the House Clerk's and Senate's records; each vote links back to the chamber's page. No Voteview scores are used | none |
+| [Voteview](https://voteview.com/data) | Every member's votes on passing bills and resolutions since 2003, compiled from the House Clerk's and Senate's records; each vote links back to the chamber's page. No Voteview scores are used | none |
 | [Federal Register API](https://www.federalregister.gov/developers/documentation/api/v1) | Rules and notices that contain a public law's number | none |
 | [Census Bureau geocoder](https://geocoding.geo.census.gov/geocoder/) | The 119th Congress district for an address a visitor types; the address is kept nowhere | none |
 
