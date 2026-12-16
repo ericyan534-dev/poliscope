@@ -78,7 +78,7 @@ PoliScope composes each answer straight from the record.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/how-it-answers-dark.svg">
-  <img src="docs/media/how-it-answers-light.svg" alt="A transit-map diagram: a question is routed either to one bill, where the bill record, its text versions and its lobbying and campaign money are read in parallel, or to a search of 57,488 bills; both lines meet at numbered passages, then the answer is written and every citation checked." width="100%">
+  <img src="docs/media/how-it-answers-light.svg" alt="A transit-map diagram: a question is routed either to one bill, where the bill record, its text versions and its lobbying and campaign money are read in parallel, or to a search of 174,090 bills; both lines meet at numbered passages, then the answer is written and every citation checked." width="100%">
 </picture>
 
 The question runs through a LangGraph graph (`server/graph/graph.ts`). A question about one bill reads only the

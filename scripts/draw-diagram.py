@@ -42,7 +42,7 @@ def svg(t):
     label(70, TRUNK + 46, 'Question', anchor='start')
     stop(FORK, TRUNK, t['trunk'], 15)
     label(FORK - 22, TRUNK - 48, 'Route it', 'one bill or a topic', anchor='end')
-    for y, key, text, sub in LANES + [(TOPIC_Y, 'topic', 'Search 57,488 bills', 'keyword and meaning, fused')]:
+    for y, key, text, sub in LANES + [(TOPIC_Y, 'topic', 'Search 174,090 bills', 'keyword and meaning, fused')]:
         stop(420, y, t[key])
         label(446, y - 36, text, sub, anchor="start", size=18)
     stop(MERGE, TRUNK, t['trunk'], 15)
