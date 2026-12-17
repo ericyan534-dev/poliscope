@@ -18,7 +18,8 @@
     "BACKEND_ORIGIN": "https://lqy-edge-test.fly.dev", // CHANGE
     // Method and path allow-list. A trailing * matches a prefix. Anything else is refused.
     "ALLOW": "GET /api/status, GET /api/headers, POST /api/echo, GET /api/sse, GET /ws/echo",
-    "DAILY_BUDGET": "300", // requests per UTC day, status checks excluded
+    "METERED": "GET /api/headers, POST /api/echo",
+    "DAILY_BUDGET": "300", // metered requests per UTC day
     "MAX_BODY_BYTES": "65536",
     "KILL_SWITCH": "0" // "1" answers every guarded request with 503
   },

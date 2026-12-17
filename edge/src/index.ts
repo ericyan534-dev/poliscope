@@ -9,7 +9,10 @@ export interface Env {
   ALLOW: string;
   /** Optional: complete answers from slow sources, keyed by path and query. */
   STORE?: KVNamespace;
+  /** The daily allowance, counted only against the METERED routes. */
   DAILY_BUDGET: string;
+  /** Routes that spend the daily allowance, in the allow-list's syntax: the ones that can cost money. */
+  METERED: string;
   MAX_BODY_BYTES: string;
   KILL_SWITCH: string;
 }
@@ -137,9 +140,11 @@ async function guarded(request: Request, env: Env, url: URL): Promise<Response> 
     if (length !== null && Number(length) > cap) return reject(413, "body_too_large");
   }
 
-  // 6. Strict daily budget, reset at 00:00 UTC. Status checks are free. Failing to count fails closed.
+  // 6. Strict daily budget for the metered routes, reset at 00:00 UTC. Reading the record is never counted, so the
+  // public data stays up when the day's written answers are spent. Failing to count fails closed.
   const isStatus = url.pathname === STATUS_PATH;
-  if (!isStatus) {
+  const metered = parseAllow(env.METERED ?? "").some((rule) => rule.method === method && pathMatches(rule, url.pathname));
+  if (metered) {
     const day = new Date().toISOString().slice(0, 10);
     let allowed: boolean;
     try {

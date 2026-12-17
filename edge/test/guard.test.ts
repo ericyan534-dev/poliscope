@@ -155,6 +155,29 @@ describe("daily budget", () => {
     expect((await call("/api/status", {}, overrides)).status).toBe(200);
   });
 
+  it("counts only the metered routes, so reading the record works when the budget is gone", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2030-02-15T12:00:00Z"));
+    const overrides = { DAILY_BUDGET: "0", METERED: "POST /api/echo" };
+    expect((await post("/api/echo", "ok", {}, overrides)).status).toBe(429);
+    expect((await call("/api/headers", {}, overrides)).status).toBe(200);
+    expect((await call("/api/sse", {}, overrides)).status).toBe(200);
+  });
+
+  it("meters by method as well as path", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2030-02-16T12:00:00Z"));
+    const overrides = { DAILY_BUDGET: "0", METERED: "POST /api/headers", ALLOW: "GET /api/headers, POST /api/headers" };
+    expect((await call("/api/headers", {}, overrides)).status).toBe(200);
+    expect((await post("/api/headers", "{}", {}, overrides)).status).toBe(429);
+  });
+
+  it("meters nothing when no route is named", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2030-02-17T12:00:00Z"));
+    expect((await call("/api/headers", {}, { DAILY_BUDGET: "0", METERED: "" })).status).toBe(200);
+  });
+
   it("counts atomically under concurrent requests", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2030-03-01T12:00:00Z"));
